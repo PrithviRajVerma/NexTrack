@@ -298,21 +298,28 @@ public class DemoSeedRunner implements ApplicationRunner {
         // 1. Installation & Connected Repository
         UUID installId = UUID.randomUUID();
         jdbcTemplate.update(
-                "INSERT INTO github_installations (id, workspace_id, installation_id, account_login, account_type, created_at, updated_at) " +
-                        "VALUES (?, ?, 109922, 'nextgen-tech', 'Organization', ?, ?)",
-                installId, workspaceId, Timestamp.from(now), Timestamp.from(now)
+                "INSERT INTO integration_installations (id, workspace_id, provider, installation_id, account_name, created_at) " +
+                        "VALUES (?, ?, 'GITHUB', 109922, 'nextgen-tech', ?)",
+                installId, workspaceId, Timestamp.from(now)
         );
 
         UUID repoId = UUID.randomUUID();
         jdbcTemplate.update(
-                "INSERT INTO connected_repositories (id, installation_id, external_repo_id, name, full_name, html_url, default_branch, is_active, created_at, updated_at) " +
-                        "VALUES (?, ?, 987654321, 'platform-core', 'nextgen-tech/platform-core', 'https://github.com/nextgen-tech/platform-core', 'main', true, ?, ?)",
-                repoId, installId, Timestamp.from(now), Timestamp.from(now)
+                "INSERT INTO connected_repositories (id, installation_id, provider, external_repo_id, name, full_name, html_url, default_branch, is_active, created_at) " +
+                        "VALUES (?, ?, 'GITHUB', '987654321', 'platform-core', 'nextgen-tech/platform-core', 'https://github.com/nextgen-tech/platform-core', 'main', true, ?)",
+                repoId, installId, Timestamp.from(now)
         );
 
         jdbcTemplate.update(
-                "INSERT INTO project_repositories (project_id, repository_id, linked_at) VALUES (?, ?, ?)",
-                projectId, repoId, Timestamp.from(now)
+                "INSERT INTO project_connected_repositories (project_id, repository_id, connected_by, connected_at) VALUES (?, ?, ?, ?)",
+                projectId, repoId, userIds.get(0), Timestamp.from(now)
+        );
+
+        UUID branchId = UUID.randomUUID();
+        jdbcTemplate.update(
+                "INSERT INTO development_branches (id, repository_id, name, last_commit_sha, created_at, updated_at) " +
+                        "VALUES (?, ?, 'main', ?, ?, ?)",
+                branchId, repoId, String.format("%040x", 1000), Timestamp.from(now), Timestamp.from(now)
         );
 
         // 2. 1,000+ Commits & Issue Commits
@@ -345,7 +352,7 @@ public class DemoSeedRunner implements ApplicationRunner {
         jdbcTemplate.batchUpdate(issueCommitSql, issueCommitBatch);
 
         // 3. 200 Pull Requests & Issue PRs
-        String prSql = "INSERT INTO development_pull_requests (id, repository_id, provider_pr_id, pr_number, title, description, source_branch, target_branch, pr_url, status, review_status, is_draft, created_at, updated_at) " +
+        String prSql = "INSERT INTO pull_requests (id, repository_id, provider_pr_id, pr_number, title, description, source_branch, target_branch, pr_url, status, review_status, is_draft, created_at, updated_at) " +
                 "VALUES (?, ?, ?, ?, ?, ?, ?, 'main', ?, ?, 'APPROVED', false, ?, ?)";
         String issuePrSql = "INSERT INTO issue_pull_requests (issue_id, pull_request_id, link_type, linked_at) " +
                 "VALUES (?, ?, 'AUTO_EXTRACTED', ?)";

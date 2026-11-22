@@ -2,6 +2,7 @@ package com.nextrack.development.application.service;
 
 import com.nextrack.development.domain.entity.WebhookInboxEvent;
 import com.nextrack.development.domain.repository.WebhookInboxEventRepository;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -29,6 +30,11 @@ public class StuckEventSupervisor {
     }
 
     @Scheduled(fixedDelayString = "${nextrack.integrations.github.webhook.supervisor-delay-ms:60000}")
+    @SchedulerLock(name = "StuckEventSupervisor_scanAndRecoverStuckEvents", lockAtLeastFor = "5s", lockAtMostFor = "10m")
+    public void runScheduled() {
+        scanAndRecoverStuckEvents();
+    }
+
     @Transactional
     public int scanAndRecoverStuckEvents() {
         Instant now = Instant.now();
