@@ -88,10 +88,16 @@ public class WebhookEventProcessor {
                         payload.has("action") ? payload.get("action").asText() : "");
                 issueTraceabilityService.processPullRequestEvent(payload);
             }
-            case "workflow_run" -> log.info("Received GitHub workflow_run action='{}'",
-                    payload.has("action") ? payload.get("action").asText() : "");
-            case "deployment_status" -> log.info("Received GitHub deployment_status state='{}'",
-                    payload.has("deployment_status") ? payload.get("deployment_status").path("state").asText() : "");
+            case "workflow_run" -> {
+                log.info("Received GitHub workflow_run action='{}'",
+                        payload.has("action") ? payload.get("action").asText() : "");
+                issueTraceabilityService.processWorkflowRunEvent(payload);
+            }
+            case "deployment_status" -> {
+                log.info("Received GitHub deployment_status state='{}'",
+                        payload.has("deployment_status") ? payload.get("deployment_status").path("state").asText() : "");
+                issueTraceabilityService.processDeploymentStatusEvent(payload);
+            }
             default -> log.info("Received GitHub webhook event type='{}'", eventType);
         }
     }

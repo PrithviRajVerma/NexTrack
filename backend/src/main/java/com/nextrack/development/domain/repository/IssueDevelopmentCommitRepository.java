@@ -9,6 +9,7 @@ import java.util.UUID;
 
 public interface IssueDevelopmentCommitRepository extends JpaRepository<IssueDevelopmentCommit, IssueDevelopmentCommitId> {
     List<IssueDevelopmentCommit> findAllByIssueId(UUID issueId);
+    List<IssueDevelopmentCommit> findAllByCommitId(UUID commitId);
     boolean existsByIssueIdAndCommitId(UUID issueId, UUID commitId);
     void deleteByIssueIdAndCommitId(UUID issueId, UUID commitId);
 }

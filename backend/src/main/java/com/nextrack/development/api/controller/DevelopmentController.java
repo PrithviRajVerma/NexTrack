@@ -143,7 +143,7 @@ public class DevelopmentController {
         return ResponseEntity.ok(candidates);
     }
 
-    @GetMapping("/projects/{projectId}/development/overview")
+    @GetMapping({"/projects/{projectId}/development", "/projects/{projectId}/development/overview"})
     public ResponseEntity<ProjectDevelopmentOverviewResponse> getProjectDevelopmentOverview(
             @PathVariable UUID projectId,
             @AuthenticationPrincipal UserPrincipal principal

@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -33,9 +34,13 @@ public class IssueTraceabilityService {
     private final DevelopmentBranchRepository branchRepository;
     private final DevelopmentCommitRepository commitRepository;
     private final PullRequestRepository pullRequestRepository;
+    private final BuildRepository buildRepository;
+    private final DeploymentRepository deploymentRepository;
     private final IssueDevelopmentBranchRepository issueBranchRepository;
     private final IssueDevelopmentCommitRepository issueCommitRepository;
     private final IssuePullRequestRepository issuePullRequestRepository;
+    private final IssueBuildRepository issueBuildRepository;
+    private final IssueDeploymentRepository issueDeploymentRepository;
     private final IssueService issueService;
     private final ProjectService projectService;
     private final AuthService authService;
@@ -47,9 +52,13 @@ public class IssueTraceabilityService {
             DevelopmentBranchRepository branchRepository,
             DevelopmentCommitRepository commitRepository,
             PullRequestRepository pullRequestRepository,
+            BuildRepository buildRepository,
+            DeploymentRepository deploymentRepository,
             IssueDevelopmentBranchRepository issueBranchRepository,
             IssueDevelopmentCommitRepository issueCommitRepository,
             IssuePullRequestRepository issuePullRequestRepository,
+            IssueBuildRepository issueBuildRepository,
+            IssueDeploymentRepository issueDeploymentRepository,
             IssueService issueService,
             ProjectService projectService,
             AuthService authService,
@@ -60,9 +69,13 @@ public class IssueTraceabilityService {
         this.branchRepository = branchRepository;
         this.commitRepository = commitRepository;
         this.pullRequestRepository = pullRequestRepository;
+        this.buildRepository = buildRepository;
+        this.deploymentRepository = deploymentRepository;
         this.issueBranchRepository = issueBranchRepository;
         this.issueCommitRepository = issueCommitRepository;
         this.issuePullRequestRepository = issuePullRequestRepository;
+        this.issueBuildRepository = issueBuildRepository;
+        this.issueDeploymentRepository = issueDeploymentRepository;
         this.issueService = issueService;
         this.projectService = projectService;
         this.authService = authService;
@@ -181,6 +194,122 @@ public class IssueTraceabilityService {
     }
 
     /**
+     * Ingests a GitHub workflow_run event payload: updates CI build status and auto-links to issues.
+     */
+    @Transactional
+    public void processWorkflowRunEvent(JsonNode payload) {
+        ConnectedRepository repo = resolveRepository(payload);
+        if (repo == null) {
+            log.warn("Skipping workflow_run processing: repository not recognized in NexTrack");
+            return;
+        }
+
+        JsonNode runNode = payload.path("workflow_run");
+        if (runNode.isMissingNode() || runNode.isNull()) {
+            return;
+        }
+
+        String externalBuildId = String.valueOf(runNode.path("id").asLong());
+        long buildNumber = runNode.path("run_number").asLong(1L);
+        String pipelineName = runNode.path("name").asText("CI");
+        String commitSha = runNode.path("head_sha").asText("");
+        String branchName = runNode.path("head_branch").asText("");
+        String buildUrl = runNode.path("html_url").asText("");
+
+        String rawStatus = runNode.path("status").asText("queued").toLowerCase();
+        String rawConclusion = runNode.path("conclusion").asText("").toLowerCase();
+
+        String status;
+        if ("queued".equals(rawStatus) || "waiting".equals(rawStatus)) {
+            status = "QUEUED";
+        } else if ("in_progress".equals(rawStatus)) {
+            status = "IN_PROGRESS";
+        } else if ("completed".equals(rawStatus)) {
+            if ("success".equals(rawConclusion)) {
+                status = "SUCCESS";
+            } else if ("cancelled".equals(rawConclusion)) {
+                status = "CANCELLED";
+            } else {
+                status = "FAILED";
+            }
+        } else {
+            status = "QUEUED";
+        }
+
+        Instant startedAt = parseInstant(runNode.path("run_started_at").asText(null));
+        Instant completedAt = "completed".equals(rawStatus) ? parseInstant(runNode.path("updated_at").asText(null)) : null;
+        Integer durationSeconds = null;
+        if (startedAt != null && completedAt != null) {
+            durationSeconds = (int) Math.max(0, Duration.between(startedAt, completedAt).toSeconds());
+        }
+
+        Integer finalDuration = durationSeconds;
+        Build build = buildRepository.findByRepositoryIdAndExternalBuildId(repo.getId(), externalBuildId)
+                .map(existing -> {
+                    existing.updateStatus(status, buildUrl, startedAt, completedAt, finalDuration);
+                    return buildRepository.save(existing);
+                })
+                .orElseGet(() -> buildRepository.save(new Build(
+                        repo.getId(), externalBuildId, buildNumber, pipelineName, commitSha, branchName,
+                        status, buildUrl, startedAt, completedAt, finalDuration
+                )));
+
+        linkBuildToMatchingIssues(repo, build);
+    }
+
+    /**
+     * Ingests a GitHub deployment_status event payload: updates environment deployment and auto-links to issues.
+     */
+    @Transactional
+    public void processDeploymentStatusEvent(JsonNode payload) {
+        ConnectedRepository repo = resolveRepository(payload);
+        if (repo == null) {
+            log.warn("Skipping deployment_status processing: repository not recognized in NexTrack");
+            return;
+        }
+
+        JsonNode deployNode = payload.path("deployment");
+        JsonNode statusNode = payload.path("deployment_status");
+        if (deployNode.isMissingNode() || deployNode.isNull()) {
+            return;
+        }
+
+        String externalDeploymentId = String.valueOf(deployNode.path("id").asLong());
+        String environment = deployNode.path("environment").asText("development").toUpperCase();
+        String commitSha = deployNode.path("sha").asText("");
+        String deployedBy = deployNode.path("creator").path("login").asText("System");
+
+        String rawState = statusNode.path("state").asText("in_progress").toLowerCase();
+        String status;
+        if ("pending".equals(rawState) || "queued".equals(rawState)) {
+            status = "QUEUED";
+        } else if ("in_progress".equals(rawState)) {
+            status = "IN_PROGRESS";
+        } else if ("success".equals(rawState)) {
+            status = "SUCCESS";
+        } else if ("inactive".equals(rawState)) {
+            status = "CANCELLED";
+        } else {
+            status = "FAILED";
+        }
+
+        String deploymentUrl = statusNode.path("target_url").asText(null);
+        Instant startedAt = parseInstant(deployNode.path("created_at").asText(null));
+        Instant completedAt = ("SUCCESS".equals(status) || "FAILED".equals(status)) ? parseInstant(statusNode.path("created_at").asText(null)) : null;
+
+        Deployment deployment = deploymentRepository.findByRepositoryIdAndExternalDeploymentId(repo.getId(), externalDeploymentId)
+                .map(existing -> {
+                    existing.updateStatus(status, deploymentUrl, completedAt);
+                    return deploymentRepository.save(existing);
+                })
+                .orElseGet(() -> deploymentRepository.save(new Deployment(
+                        repo.getId(), externalDeploymentId, environment, commitSha, status, deploymentUrl, deployedBy, startedAt, completedAt
+                )));
+
+        linkDeploymentToMatchingIssues(repo, deployment);
+    }
+
+    /**
      * Retrieves all development artifacts linked to an issue (branches, commits, and pull requests).
      */
     @Transactional(readOnly = true)
@@ -240,8 +369,41 @@ public class IssueTraceabilityService {
                 .filter(Objects::nonNull)
                 .toList();
 
-        int total = branches.size() + commits.size() + pullRequests.size();
-        return new IssueDevelopmentResponse(issueId, branches, commits, pullRequests, total);
+        List<LinkedBuildResponse> builds = issueBuildRepository.findAllByIssueId(issueId).stream()
+                .map(link -> {
+                    Build b = buildRepository.findById(link.getBuildId()).orElse(null);
+                    if (b == null) return null;
+                    ConnectedRepository r = getCachedRepo(b.getRepositoryId(), repoCache);
+                    return new LinkedBuildResponse(
+                            b.getId(), b.getId(), b.getExternalBuildId(), b.getBuildNumber(),
+                            b.getPipelineName(), b.getCommitSha(), b.getBranchName(),
+                            b.getStatus(), b.getBuildUrl(), b.getStartedAt(), b.getCompletedAt(),
+                            b.getDurationSeconds(), b.getRepositoryId(),
+                            r != null ? r.getFullName() : "Repository",
+                            link.getLinkType(), link.getLinkedAt()
+                    );
+                })
+                .filter(Objects::nonNull)
+                .toList();
+
+        List<LinkedDeploymentResponse> deployments = issueDeploymentRepository.findAllByIssueId(issueId).stream()
+                .map(link -> {
+                    Deployment d = deploymentRepository.findById(link.getDeploymentId()).orElse(null);
+                    if (d == null) return null;
+                    ConnectedRepository r = getCachedRepo(d.getRepositoryId(), repoCache);
+                    return new LinkedDeploymentResponse(
+                            d.getId(), d.getId(), d.getExternalDeploymentId(), d.getEnvironment(),
+                            d.getCommitSha(), d.getStatus(), d.getDeploymentUrl(), d.getDeployedBy(),
+                            d.getStartedAt(), d.getCompletedAt(), d.getRepositoryId(),
+                            r != null ? r.getFullName() : "Repository",
+                            link.getLinkType(), link.getLinkedAt()
+                    );
+                })
+                .filter(Objects::nonNull)
+                .toList();
+
+        int total = branches.size() + commits.size() + pullRequests.size() + builds.size() + deployments.size();
+        return new IssueDevelopmentResponse(issueId, branches, commits, pullRequests, builds, deployments, total);
     }
 
     /**
@@ -380,8 +542,8 @@ public class IssueTraceabilityService {
         List<UUID> repoIds = getProjectConnectedRepoIds(projectId);
         if (repoIds.isEmpty()) {
             return new ProjectDevelopmentOverviewResponse(
-                    List.of(), List.of(), List.of(), List.of(),
-                    new DevelopmentSummary(0, 0, 0, 0, 0, 0)
+                    List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                    new DevelopmentSummary(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
             );
         }
 
@@ -431,8 +593,44 @@ public class IssueTraceabilityService {
                 ))
                 .toList();
 
+        List<LinkedBuildResponse> recentBuilds = buildRepository
+                .findAllByRepositoryIdInOrderByCreatedAtDesc(repoIds, PageRequest.of(0, 20))
+                .stream()
+                .map(b -> new LinkedBuildResponse(
+                        b.getId(), b.getId(), b.getExternalBuildId(), b.getBuildNumber(),
+                        b.getPipelineName(), b.getCommitSha(), b.getBranchName(),
+                        b.getStatus(), b.getBuildUrl(), b.getStartedAt(), b.getCompletedAt(),
+                        b.getDurationSeconds(), b.getRepositoryId(),
+                        repoNames.getOrDefault(b.getRepositoryId(), "Repository"),
+                        "CONNECTED", b.getCreatedAt()
+                ))
+                .toList();
+
+        List<LinkedDeploymentResponse> recentDeployments = deploymentRepository
+                .findAllByRepositoryIdInOrderByCreatedAtDesc(repoIds, PageRequest.of(0, 20))
+                .stream()
+                .map(d -> new LinkedDeploymentResponse(
+                        d.getId(), d.getId(), d.getExternalDeploymentId(), d.getEnvironment(),
+                        d.getCommitSha(), d.getStatus(), d.getDeploymentUrl(), d.getDeployedBy(),
+                        d.getStartedAt(), d.getCompletedAt(), d.getRepositoryId(),
+                        repoNames.getOrDefault(d.getRepositoryId(), "Repository"),
+                        "CONNECTED", d.getCreatedAt()
+                ))
+                .toList();
+
         long openPRs = pullRequestRepository.countByRepositoryIdInAndStatus(repoIds, "OPEN");
         long mergedPRs = pullRequestRepository.countByRepositoryIdInAndStatus(repoIds, "MERGED");
+        long totalBuilds = buildRepository.countByRepositoryIdInAndStatus(repoIds, "SUCCESS")
+                + buildRepository.countByRepositoryIdInAndStatus(repoIds, "FAILED")
+                + buildRepository.countByRepositoryIdInAndStatus(repoIds, "IN_PROGRESS")
+                + buildRepository.countByRepositoryIdInAndStatus(repoIds, "QUEUED")
+                + buildRepository.countByRepositoryIdInAndStatus(repoIds, "CANCELLED");
+        long successBuilds = buildRepository.countByRepositoryIdInAndStatus(repoIds, "SUCCESS");
+        long failedBuilds = buildRepository.countByRepositoryIdInAndStatus(repoIds, "FAILED");
+        long totalDeployments = deploymentRepository.countByRepositoryIdInAndStatus(repoIds, "SUCCESS")
+                + deploymentRepository.countByRepositoryIdInAndStatus(repoIds, "FAILED")
+                + deploymentRepository.countByRepositoryIdInAndStatus(repoIds, "IN_PROGRESS")
+                + deploymentRepository.countByRepositoryIdInAndStatus(repoIds, "QUEUED");
 
         DevelopmentSummary summary = new DevelopmentSummary(
                 repos.size(),
@@ -440,10 +638,16 @@ public class IssueTraceabilityService {
                 recentCommits.size(),
                 recentPRs.size(),
                 (int) openPRs,
-                (int) mergedPRs
+                (int) mergedPRs,
+                (int) totalBuilds,
+                (int) successBuilds,
+                (int) failedBuilds,
+                (int) totalDeployments
         );
 
-        return new ProjectDevelopmentOverviewResponse(repoResponses, recentCommits, recentPRs, recentBranches, summary);
+        return new ProjectDevelopmentOverviewResponse(
+                repoResponses, recentCommits, recentPRs, recentBranches, recentBuilds, recentDeployments, summary
+        );
     }
 
     /**
@@ -595,6 +799,66 @@ public class IssueTraceabilityService {
                                 }
                             });
                 }
+            }
+        }
+    }
+
+    private void linkBuildToMatchingIssues(ConnectedRepository repo, Build build) {
+        Set<UUID> issueIdsToLink = new LinkedHashSet<>();
+
+        // 1. Link to any issues that already have this commit SHA
+        if (build.getCommitSha() != null && !build.getCommitSha().isBlank()) {
+            commitRepository.findByRepositoryIdAndCommitSha(repo.getId(), build.getCommitSha())
+                    .ifPresent(c -> {
+                        issueCommitRepository.findAllByCommitId(c.getId())
+                                .forEach(link -> issueIdsToLink.add(link.getIssueId()));
+                    });
+        }
+
+        // 2. Link to any issues extracted from branch name or pipeline name
+        Set<ParsedIssueKey> keys = new LinkedHashSet<>();
+        if (build.getBranchName() != null) {
+            keys.addAll(IssueKeyParser.extractIssueKeys(build.getBranchName()));
+        }
+        if (build.getPipelineName() != null) {
+            keys.addAll(IssueKeyParser.extractIssueKeys(build.getPipelineName()));
+        }
+
+        List<UUID> projectIds = getRepoConnectedProjectIds(repo.getId());
+        for (UUID projectId : projectIds) {
+            String projectKey = projectService.getProjectKey(projectId);
+            if (projectKey == null) continue;
+            for (ParsedIssueKey key : keys) {
+                if (projectKey.equalsIgnoreCase(key.projectKey())) {
+                    issueService.findIssueIdByProjectAndNumber(projectId, key.issueNumber())
+                            .ifPresent(issueIdsToLink::add);
+                }
+            }
+        }
+
+        for (UUID issueId : issueIdsToLink) {
+            if (!issueBuildRepository.existsByIssueIdAndBuildId(issueId, build.getId())) {
+                issueBuildRepository.save(new IssueBuild(issueId, build.getId(), "AUTO_EXTRACTED"));
+                log.info("Auto-linked build '{}' to issue '{}'", build.getExternalBuildId(), issueId);
+            }
+        }
+    }
+
+    private void linkDeploymentToMatchingIssues(ConnectedRepository repo, Deployment deployment) {
+        Set<UUID> issueIdsToLink = new LinkedHashSet<>();
+
+        if (deployment.getCommitSha() != null && !deployment.getCommitSha().isBlank()) {
+            commitRepository.findByRepositoryIdAndCommitSha(repo.getId(), deployment.getCommitSha())
+                    .ifPresent(c -> {
+                        issueCommitRepository.findAllByCommitId(c.getId())
+                                .forEach(link -> issueIdsToLink.add(link.getIssueId()));
+                    });
+        }
+
+        for (UUID issueId : issueIdsToLink) {
+            if (!issueDeploymentRepository.existsByIssueIdAndDeploymentId(issueId, deployment.getId())) {
+                issueDeploymentRepository.save(new IssueDeployment(issueId, deployment.getId(), "AUTO_EXTRACTED"));
+                log.info("Auto-linked deployment '{}' ({}) to issue '{}'", deployment.getExternalDeploymentId(), deployment.getEnvironment(), issueId);
             }
         }
     }

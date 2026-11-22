@@ -97,11 +97,49 @@ public class DevelopmentDtos {
             String linkedByName
     ) {}
 
+    public record LinkedBuildResponse(
+            UUID id,
+            UUID buildId,
+            String externalBuildId,
+            Long buildNumber,
+            String pipelineName,
+            String commitSha,
+            String branchName,
+            String status,
+            String buildUrl,
+            Instant startedAt,
+            Instant completedAt,
+            Integer durationSeconds,
+            UUID repositoryId,
+            String repositoryName,
+            String linkType,
+            Instant linkedAt
+    ) {}
+
+    public record LinkedDeploymentResponse(
+            UUID id,
+            UUID deploymentId,
+            String externalDeploymentId,
+            String environment,
+            String commitSha,
+            String status,
+            String deploymentUrl,
+            String deployedBy,
+            Instant startedAt,
+            Instant completedAt,
+            UUID repositoryId,
+            String repositoryName,
+            String linkType,
+            Instant linkedAt
+    ) {}
+
     public record IssueDevelopmentResponse(
             UUID issueId,
             List<LinkedBranchResponse> branches,
             List<LinkedCommitResponse> commits,
             List<LinkedPullRequestResponse> pullRequests,
+            List<LinkedBuildResponse> builds,
+            List<LinkedDeploymentResponse> deployments,
             int totalLinks
     ) {}
 
@@ -130,7 +168,11 @@ public class DevelopmentDtos {
             int totalCommits,
             int totalPullRequests,
             int openPullRequests,
-            int mergedPullRequests
+            int mergedPullRequests,
+            int totalBuilds,
+            int successfulBuilds,
+            int failedBuilds,
+            int totalDeployments
     ) {}
 
     public record ProjectDevelopmentOverviewResponse(
@@ -138,6 +180,8 @@ public class DevelopmentDtos {
             List<LinkedCommitResponse> recentCommits,
             List<LinkedPullRequestResponse> recentPullRequests,
             List<LinkedBranchResponse> recentBranches,
+            List<LinkedBuildResponse> recentBuilds,
+            List<LinkedDeploymentResponse> recentDeployments,
             DevelopmentSummary summary
     ) {}
 }

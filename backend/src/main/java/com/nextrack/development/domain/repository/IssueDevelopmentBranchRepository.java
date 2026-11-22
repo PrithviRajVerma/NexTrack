@@ -9,6 +9,7 @@ import java.util.UUID;
 
 public interface IssueDevelopmentBranchRepository extends JpaRepository<IssueDevelopmentBranch, IssueDevelopmentBranchId> {
     List<IssueDevelopmentBranch> findAllByIssueId(UUID issueId);
+    List<IssueDevelopmentBranch> findAllByBranchId(UUID branchId);
     boolean existsByIssueIdAndBranchId(UUID issueId, UUID branchId);
     void deleteByIssueIdAndBranchId(UUID issueId, UUID branchId);
 }
