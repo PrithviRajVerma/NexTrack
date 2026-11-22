@@ -23,6 +23,7 @@ export const ENDPOINTS = {
     ISSUE_DEVELOPMENT: (issueId: string) => `/issues/${issueId}/development`,
     ISSUE_LINKS: (issueId: string) => `/issues/${issueId}/development/links`,
     ISSUE_LINK_DETAIL: (issueId: string, targetId: string) => `/issues/${issueId}/development/links/${targetId}`,
+    ISSUE_LINK_TYPE_DETAIL: (issueId: string, linkType: string, targetId: string) => `/issues/${issueId}/development/links/${linkType}/${targetId}`,
     ISSUE_CANDIDATES: (issueId: string) => `/issues/${issueId}/development/candidates`,
     PROJECT_OVERVIEW: (projectId: string) => `/projects/${projectId}/development`,
     PROJECT_REPOSITORIES: (projectId: string) => `/projects/${projectId}/repositories`,

@@ -1,6 +1,8 @@
-export type ArtifactType = 'BRANCH' | 'COMMIT' | 'PULL_REQUEST' | 'PR';
+export type ArtifactType = 'BRANCH' | 'COMMIT' | 'PULL_REQUEST' | 'PR' | 'BUILD' | 'DEPLOYMENT';
 export type LinkType = 'AUTO_EXTRACTED' | 'MANUAL' | 'CONNECTED';
 export type PullRequestStatus = 'OPEN' | 'MERGED' | 'CLOSED';
+export type BuildStatus = 'QUEUED' | 'IN_PROGRESS' | 'SUCCESS' | 'FAILED' | 'CANCELLED';
+export type DeploymentEnvironment = 'DEVELOPMENT' | 'STAGING' | 'PRODUCTION' | string;
 
 export interface LinkedBranch {
   id: string;
@@ -51,11 +53,49 @@ export interface LinkedPullRequest {
   linkedByName?: string | null;
 }
 
+export interface LinkedBuild {
+  id: string;
+  buildId: string;
+  externalBuildId: string;
+  buildNumber: number;
+  pipelineName: string;
+  commitSha: string;
+  branchName?: string | null;
+  status: BuildStatus;
+  buildUrl?: string | null;
+  startedAt?: string | null;
+  completedAt?: string | null;
+  durationSeconds?: number | null;
+  repositoryId: string;
+  repositoryName: string;
+  linkType: LinkType;
+  linkedAt: string;
+}
+
+export interface LinkedDeployment {
+  id: string;
+  deploymentId: string;
+  externalDeploymentId: string;
+  environment: DeploymentEnvironment;
+  commitSha: string;
+  status: BuildStatus;
+  deploymentUrl?: string | null;
+  deployedBy?: string | null;
+  startedAt?: string | null;
+  completedAt?: string | null;
+  repositoryId: string;
+  repositoryName: string;
+  linkType: LinkType;
+  linkedAt: string;
+}
+
 export interface IssueDevelopmentResponse {
   issueId: string;
   branches: LinkedBranch[];
   commits: LinkedCommit[];
   pullRequests: LinkedPullRequest[];
+  builds: LinkedBuild[];
+  deployments: LinkedDeployment[];
   totalLinks: number;
 }
 
@@ -98,6 +138,10 @@ export interface DevelopmentSummary {
   totalPullRequests: number;
   openPullRequests: number;
   mergedPullRequests: number;
+  totalBuilds: number;
+  successfulBuilds: number;
+  failedBuilds: number;
+  totalDeployments: number;
 }
 
 export interface ProjectDevelopmentOverview {
@@ -105,5 +149,7 @@ export interface ProjectDevelopmentOverview {
   recentCommits: LinkedCommit[];
   recentPullRequests: LinkedPullRequest[];
   recentBranches: LinkedBranch[];
+  recentBuilds: LinkedBuild[];
+  recentDeployments: LinkedDeployment[];
   summary: DevelopmentSummary;
 }

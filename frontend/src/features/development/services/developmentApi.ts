@@ -73,7 +73,45 @@ export const initialMockDevelopment: IssueDevelopmentResponse = {
       linkedAt: new Date(Date.now() - 3600000 * 2).toISOString(),
     },
   ],
-  totalLinks: 4,
+  builds: [
+    {
+      id: 'bld-1',
+      buildId: 'bld-1',
+      externalBuildId: '88112233',
+      buildNumber: 104,
+      pipelineName: 'CI Build & Integration Tests',
+      commitSha: 'a3f120c15efd490bb8a1001234567890abcdef12',
+      branchName: 'feature/NT-109-k6-traceability-benchmarks',
+      status: 'SUCCESS',
+      buildUrl: 'https://github.com/nextrack/platform-core/actions/runs/88112233',
+      startedAt: new Date(Date.now() - 3600000 * 2).toISOString(),
+      completedAt: new Date(Date.now() - 3600000 * 2 + 210000).toISOString(),
+      durationSeconds: 210,
+      repositoryId: 'repo-1',
+      repositoryName: 'nextrack/platform-core',
+      linkType: 'AUTO_EXTRACTED',
+      linkedAt: new Date(Date.now() - 3600000 * 2).toISOString(),
+    },
+  ],
+  deployments: [
+    {
+      id: 'dep-1',
+      deploymentId: 'dep-1',
+      externalDeploymentId: 'dep-998877',
+      environment: 'PRODUCTION',
+      commitSha: 'a3f120c15efd490bb8a1001234567890abcdef12',
+      status: 'SUCCESS',
+      deploymentUrl: 'https://production.nextrack.io',
+      deployedBy: 'release-bot',
+      startedAt: new Date(Date.now() - 3600000 * 1.5).toISOString(),
+      completedAt: new Date(Date.now() - 3600000 * 1.4).toISOString(),
+      repositoryId: 'repo-1',
+      repositoryName: 'nextrack/platform-core',
+      linkType: 'AUTO_EXTRACTED',
+      linkedAt: new Date(Date.now() - 3600000 * 1.5).toISOString(),
+    },
+  ],
+  totalLinks: 6,
 };
 
 export const developmentApi = {
@@ -107,6 +145,17 @@ export const developmentApi = {
    */
   async unlinkArtifact(issueId: string, targetId: string): Promise<void> {
     await apiClient.delete(ENDPOINTS.DEVELOPMENT.ISSUE_LINK_DETAIL(issueId, targetId));
+  },
+
+  /**
+   * Unlinks an artifact with explicit type from an issue.
+   */
+  async unlinkArtifactWithType(
+    issueId: string,
+    linkType: 'BRANCH' | 'COMMIT' | 'PULL_REQUEST' | 'PR' | 'BUILD' | 'DEPLOYMENT',
+    targetId: string
+  ): Promise<void> {
+    await apiClient.delete(ENDPOINTS.DEVELOPMENT.ISSUE_LINK_TYPE_DETAIL(issueId, linkType, targetId));
   },
 
   /**
@@ -163,6 +212,8 @@ export const developmentApi = {
         recentCommits: initialMockDevelopment.commits,
         recentPullRequests: initialMockDevelopment.pullRequests,
         recentBranches: initialMockDevelopment.branches,
+        recentBuilds: initialMockDevelopment.builds,
+        recentDeployments: initialMockDevelopment.deployments,
         summary: {
           totalRepositories: 1,
           totalBranches: 1,
@@ -170,6 +221,10 @@ export const developmentApi = {
           totalPullRequests: 1,
           openPullRequests: 1,
           mergedPullRequests: 0,
+          totalBuilds: 1,
+          successfulBuilds: 1,
+          failedBuilds: 0,
+          totalDeployments: 1,
         },
       };
     }
