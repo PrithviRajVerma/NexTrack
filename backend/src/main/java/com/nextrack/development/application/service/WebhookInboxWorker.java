@@ -3,6 +3,7 @@ package com.nextrack.development.application.service;
 import com.nextrack.development.domain.entity.WebhookInboxEvent;
 import com.nextrack.development.domain.entity.WebhookInboxStatus;
 import com.nextrack.development.domain.repository.WebhookInboxEventRepository;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -37,6 +38,11 @@ public class WebhookInboxWorker {
     }
 
     @Scheduled(fixedDelayString = "${nextrack.integrations.github.webhook.worker-delay-ms:500}")
+    @SchedulerLock(name = "WebhookInboxWorker_processPendingEvents", lockAtLeastFor = "100ms", lockAtMostFor = "5m")
+    public void runScheduled() {
+        processPendingEvents();
+    }
+
     public int processPendingEvents() {
         return processBatchOnce();
     }

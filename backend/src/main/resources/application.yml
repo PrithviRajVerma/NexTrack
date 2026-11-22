@@ -74,6 +74,14 @@ management:
       show-details: when_authorized
       probes:
         enabled: true
+    prometheus:
+      enabled: true
+  metrics:
+    tags:
+      application: nextrack-backend
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
 
 # NexTrack Custom Properties
 nextrack:

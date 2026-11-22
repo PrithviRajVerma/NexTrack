@@ -6,6 +6,7 @@ import com.nextrack.notification.domain.entity.Notification;
 import com.nextrack.notification.domain.entity.OutboxEvent;
 import com.nextrack.notification.domain.repository.NotificationRepository;
 import com.nextrack.notification.domain.repository.OutboxEventRepository;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -38,7 +39,12 @@ public class OutboxWorker {
         this.objectMapper = objectMapper;
     }
 
-    @Scheduled(fixedDelay = 500)
+    @Scheduled(fixedDelayString = "${nextrack.outbox.fixed-delay-ms:500}")
+    @SchedulerLock(name = "OutboxWorker_processPendingEvents", lockAtLeastFor = "100ms", lockAtMostFor = "5m")
+    public void runScheduled() {
+        processPendingEvents();
+    }
+
     @Transactional
     public int processPendingEvents() {
         List<OutboxEvent> pending = outboxEventRepository.findPendingEventsForUpdateSkipLocked(BATCH_SIZE);

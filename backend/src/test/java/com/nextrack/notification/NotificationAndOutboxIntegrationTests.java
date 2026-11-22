@@ -61,6 +61,7 @@ class NotificationAndOutboxIntegrationTests {
         registry.add("spring.datasource.password", postgres::getPassword);
         registry.add("spring.datasource.hikari.maximum-pool-size", () -> "25");
         registry.add("spring.flyway.enabled", () -> "true");
+        registry.add("nextrack.outbox.fixed-delay-ms", () -> "3600000");
     }
 
     @Autowired
