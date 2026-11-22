@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: 'NexTrack Dashboards'
+    orgId: 1
+    folder: 'NexTrack'
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /etc/grafana/provisioning/dashboards
