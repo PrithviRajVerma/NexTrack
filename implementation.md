@@ -20,15 +20,15 @@
 | **7** | **Attachments & Search Filtering** | Magic-byte MIME checks, compensating storage | Safe File Pipeline | `COMPLETED` ✅ |
 | **8** | **GitHub App & Webhook Inbox** | Raw-byte HMAC filter, 2-phase claim, 5-min lease | Resilient Webhook Queue | `COMPLETED` ✅ |
 | **9** | **Issue-to-Code Traceability** | Regex key extraction, M:N links, manual linking | Branches, Commits, PRs | `COMPLETED` ✅ |
-| **10** | **CI/CD Builds & Deployments** | Dual-field status mapping, deployment timelines | CI/CD Build Badges | `READY TO START` ⏳ |
-| **11** | **Observability & Benchmarks** | k6 load tests (10k+ issues), Prometheus/Grafana | Empirical Verification | `NOT STARTED` ⏹️ |
+| **10** | **CI/CD Builds & Deployments** | Dual-field status mapping, deployment timelines | CI/CD Build Badges | `COMPLETED` ✅ |
+| **11** | **Observability & Benchmarks** | k6 load tests (10k+ issues), Prometheus/Grafana | Empirical Verification | `IN PROGRESS` 🔄 |
 
 ---
 
 ## 🎯 Current Sprint & Active Focus
-- **Current Phase:** `Phase 10 — CI/CD Build & Deployment Pipeline Telemetry`
-- **Immediate Task:** Ingest GitHub Actions `workflow_run` webhooks and deployment status events; map dual-field status/conclusion; link build & deployment timeline badges to issues.
-- **Blockers:** None. Phase 9 is fully verified with 108 passing backend tests and production frontend bundle.
+- **Current Phase:** `Phase 11 — Observability, Performance Benchmarking & Hardening`
+- **Immediate Task:** Implement ShedLock distributed scheduler locks, high-performance 10k seed runner, Prometheus/Grafana Docker services, and k6 benchmark assertions.
+- **Blockers:** None. Phase 10 is fully verified with 110 passing backend tests and production frontend bundle.
 
 ---
 
@@ -448,29 +448,29 @@
 
 ### Phase 10: CI/CD Build & Deployment Pipeline Telemetry
 **Goal:** Track GitHub Actions workflow runs and environment deployment statuses linked directly to project issues.
-- **Status:** `NOT STARTED` ⏹️
+- **Status:** `COMPLETED` ✅
 - **Dependencies:** Phase 9 complete.
 
 #### Detailed Task Checklist
-- [ ] **Database Migrations:**
-  - [ ] Create `V011__create_builds_and_deployments.sql`:
+- [x] **Database Migrations:**
+  - [x] Create `V011__create_builds_and_deployments.sql`:
     - `builds` table (`id UUID PK`, `repository_id FK`, `external_build_id`, `build_number`, `pipeline_name`, `commit_sha`, `branch_name`, `status`, `build_url`, `started_at`, `completed_at`, `duration_seconds`, `CONSTRAINT uq_build_repo_ext UNIQUE (repository_id, external_build_id)`).
     - `deployments` table (`id UUID PK`, `repository_id FK`, `external_deployment_id`, `environment`, `commit_sha`, `status`, `deployment_url`, `deployed_by`, `started_at`, `completed_at`, `CONSTRAINT uq_deploy_repo_ext UNIQUE (repository_id, external_deployment_id)`).
     - `issue_builds` join table (`issue_id FK`, `build_id FK`, `link_type`, `linked_at`, `PRIMARY KEY (issue_id, build_id)`).
     - `issue_deployments` join table (`issue_id FK`, `deployment_id FK`, `link_type`, `linked_at`, `PRIMARY KEY (issue_id, deployment_id)`).
-- [ ] **Dual-Field Build Status Ingestion:**
-  - [ ] Ingest GitHub Actions `workflow_run` webhooks.
-  - [ ] Map `status` and `conclusion` accurately:
+- [x] **Dual-Field Build Status Ingestion:**
+  - [x] Ingest GitHub Actions `workflow_run` webhooks.
+  - [x] Map `status` and `conclusion` accurately:
     - `status=queued` -> `QUEUED`
     - `status=in_progress` -> `IN_PROGRESS`
     - `status=completed` + `conclusion=success` -> `SUCCESS`
     - `status=completed` + `conclusion=failure` -> `FAILED`
     - `status=completed` + `conclusion=cancelled` -> `CANCELLED`
-- [ ] **Deployment Ingestion:**
-  - [ ] Ingest GitHub `deployment_status` webhooks (`DEVELOPMENT`, `STAGING`, `PRODUCTION`).
-  - [ ] Correlate builds and deployments to issues via commit SHA and branch associations.
-- [ ] **UI Status Badges:**
-  - [ ] Render CI build status chips and deployment environment pills on Issue Detail panel and Development tab.
+- [x] **Deployment Ingestion:**
+  - [x] Ingest GitHub `deployment_status` webhooks (`DEVELOPMENT`, `STAGING`, `PRODUCTION`).
+  - [x] Correlate builds and deployments to issues via commit SHA and branch associations.
+- [x] **UI Status Badges:**
+  - [x] Render CI build status chips and deployment environment pills on Issue Detail panel and Development tab.
 
 #### Definition of Done
 - GitHub Actions pipeline runs and deployment milestones display accurately on associated issues with execution timings and provider links.
