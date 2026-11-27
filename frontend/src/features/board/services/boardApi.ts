@@ -228,6 +228,11 @@ export const boardApi = {
     return res.data;
   },
 
+  updateIssue: async (issueId: string, payload: Partial<CreateIssuePayload>): Promise<BoardCard> => {
+    const res = await apiClient.patch<BoardCard>(ENDPOINTS.ISSUES.DETAIL(issueId), payload);
+    return res.data;
+  },
+
   fetchComments: async (issueId: string): Promise<IssueComment[]> => {
     try {
       const res = await apiClient.get<IssueComment[]>(ENDPOINTS.ISSUES.COMMENTS(issueId));
@@ -240,6 +245,10 @@ export const boardApi = {
   addComment: async (issueId: string, body: string): Promise<IssueComment> => {
     const res = await apiClient.post<IssueComment>(ENDPOINTS.ISSUES.COMMENTS(issueId), { body });
     return res.data;
+  },
+
+  deleteComment: async (issueId: string, commentId: string): Promise<void> => {
+    await apiClient.delete(`${ENDPOINTS.ISSUES.COMMENTS(issueId)}/${commentId}`);
   },
 
   fetchIssueHistory: async (issueId: string): Promise<AuditEvent[]> => {

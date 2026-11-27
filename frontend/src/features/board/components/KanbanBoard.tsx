@@ -7,7 +7,7 @@ import {
   IssueType 
 } from '../types/board.types';
 import { ToastMessage } from '@/types/global';
-import { APP_CONSTANTS, COLUMN_DEFINITIONS } from '@/constants/app.constants';
+import { COLUMN_DEFINITIONS } from '@/constants/app.constants';
 import { useBoard } from '../hooks/useBoard';
 import { useIssueTransitions } from '../hooks/useIssueTransitions';
 import { BoardColumn } from './BoardColumn';
@@ -17,14 +17,18 @@ import { CreateIssueModal } from './CreateIssueModal';
 import { IssueDetailModal } from './IssueDetailModal';
 import { Loader } from '@/components/ui/Loader';
 import { ApiError } from '@/services/api/interceptors';
+import { useProject } from '@/store/projectStore';
 
 interface KanbanBoardProps {
   projectId?: string;
 }
 
 export const KanbanBoard: React.FC<KanbanBoardProps> = ({ 
-  projectId = APP_CONSTANTS.DEFAULT_PROJECT_ID 
+  projectId 
 }) => {
+  const { currentProject } = useProject();
+  const activeProjectId = projectId || currentProject.id;
+
   // Filters State
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPriority, setSelectedPriority] = useState<IssuePriority | 'ALL'>('ALL');
@@ -75,11 +79,11 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   }, []);
 
   // Board Hook
-  const { board, isLoading, createIssue } = useBoard(projectId);
+  const { board, isLoading, createIssue } = useBoard(activeProjectId);
 
   // Transition Hook
   const transitionMutation = useIssueTransitions(
-    projectId,
+    activeProjectId,
     (err: ApiError, card: BoardCard) => {
       if (err.status === 409) {
         addToast(

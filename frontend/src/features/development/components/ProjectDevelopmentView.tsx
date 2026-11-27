@@ -28,18 +28,25 @@ import {
   BuildStatus 
 } from '../types/development.types';
 import { formatDate } from '@/utils/formatDate';
+import { useProject } from '@/store/projectStore';
+import { Link } from 'react-router-dom';
 
 interface ProjectDevelopmentViewProps {
-  projectId: string;
-  projectKey: string;
-  projectName: string;
+  projectId?: string;
+  projectKey?: string;
+  projectName?: string;
 }
 
 export const ProjectDevelopmentView: React.FC<ProjectDevelopmentViewProps> = ({
-  projectId,
-  projectKey,
-  projectName,
+  projectId: propProjectId,
+  projectKey: propProjectKey,
+  projectName: propProjectName,
 }) => {
+  const { currentProject } = useProject();
+  const projectId = propProjectId || currentProject.id;
+  const projectKey = propProjectKey || currentProject.projectKey;
+  const projectName = propProjectName || currentProject.name;
+
   const {
     data: overview,
     isLoading,
@@ -280,10 +287,19 @@ export const ProjectDevelopmentView: React.FC<ProjectDevelopmentViewProps> = ({
 
       {/* Connected Repositories */}
       <div className="p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm space-y-3">
-        <h2 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-2">
-          <FolderGit2 className="w-4 h-4 text-slate-400" />
-          <span>Connected GitHub Repositories</span>
-        </h2>
+        <div className="flex items-center justify-between">
+          <h2 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-2">
+            <FolderGit2 className="w-4 h-4 text-slate-400" />
+            <span>Connected GitHub Repositories</span>
+          </h2>
+          <Link
+            to="/settings/integrations"
+            className="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline flex items-center gap-1"
+          >
+            <span>Manage Repositories</span>
+            <ExternalLink className="w-3 h-3" />
+          </Link>
+        </div>
 
         {repos.length === 0 ? (
           <div className="text-xs text-slate-400 py-3 text-center">

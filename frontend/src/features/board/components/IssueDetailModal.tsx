@@ -1,5 +1,5 @@
-import React, { useState, useRef } from 'react';
-import { BoardCard, IssueStatus, IssueComment, AuditEvent, IssueAttachment } from '../types/board.types';
+import React, { useState, useRef, useEffect } from 'react';
+import { BoardCard, IssueStatus, IssueComment, AuditEvent, IssueAttachment, IssuePriority, IssueType } from '../types/board.types';
 import { 
   MessageSquare, 
   History, 
@@ -15,7 +15,8 @@ import {
   FileArchive,
   UploadCloud,
   File as FileGenericIcon,
-  GitBranch
+  GitBranch,
+  Pencil
 } from 'lucide-react';
 import { boardApi } from '../services/boardApi';
 import { IssueDevelopmentPanel } from '@/features/development';
@@ -67,6 +68,69 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
     queryFn: () => (card ? boardApi.fetchAttachments(card.id) : Promise.resolve([])),
     enabled: isOpen && !!card && (activeTab === 'attachments' || activeTab === 'details'),
   });
+
+  // Edit State
+  const [isEditing, setIsEditing] = useState(false);
+  const [editTitle, setEditTitle] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [editPriority, setEditPriority] = useState<IssuePriority>('MEDIUM');
+  const [editType, setEditType] = useState<IssueType>('TASK');
+  const [editStoryPoints, setEditStoryPoints] = useState('');
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
+
+  useEffect(() => {
+    if (card) {
+      setEditTitle(card.title || '');
+      setEditDescription((card as any).description || '');
+      setEditPriority(card.priority || 'MEDIUM');
+      setEditType(card.issueType || 'TASK');
+      setEditStoryPoints(card.storyPoints != null ? String(card.storyPoints) : '');
+      setIsEditing(false);
+    }
+  }, [card]);
+
+  const handleSaveEdit = async () => {
+    if (!card || !editTitle.trim()) return;
+    setIsSavingEdit(true);
+    try {
+      const updated = await boardApi.updateIssue(card.id, {
+        title: editTitle.trim(),
+        description: editDescription.trim() || undefined,
+        priority: editPriority,
+        issueType: editType,
+        storyPoints: editStoryPoints.trim() ? parseInt(editStoryPoints, 10) : null,
+      });
+
+      card.title = updated.title;
+      card.priority = updated.priority;
+      card.issueType = updated.issueType;
+      card.storyPoints = updated.storyPoints;
+      (card as any).description = (updated as any).description || editDescription.trim();
+
+      setIsEditing(false);
+      queryClient.invalidateQueries({ queryKey: ['board'] });
+      queryClient.invalidateQueries({ queryKey: ['board-view'] });
+      queryClient.invalidateQueries({ queryKey: ['issue-history', card.id] });
+      onErrorToast('Issue Updated', 'Successfully saved issue modifications.', 'success');
+    } catch (err: any) {
+      onErrorToast('Update Failed', err.message || 'Failed to update issue', 'error');
+    } finally {
+      setIsSavingEdit(false);
+    }
+  };
+
+  const handleDeleteComment = async (commentId: string) => {
+    if (!card) return;
+    try {
+      await boardApi.deleteComment(card.id, commentId);
+      refetchComments();
+      queryClient.invalidateQueries({ queryKey: ['issue-history', card.id] });
+      queryClient.invalidateQueries({ queryKey: ['board-view'] });
+      onErrorToast('Comment Deleted', 'Comment was successfully removed.', 'success');
+    } catch (err: any) {
+      onErrorToast('Delete Failed', err.message || 'Could not delete comment', 'error');
+    }
+  };
 
   if (!isOpen || !card) return null;
 
@@ -257,11 +321,130 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
         <div className="max-h-[60vh] overflow-y-auto space-y-4 pr-1">
           {activeTab === 'details' && (
             <>
-              {/* Title */}
-              <div>
-                <h2 className="text-base font-bold text-slate-900 dark:text-white leading-snug">
-                  {card.title}
-                </h2>
+              {/* Header Title with Edit Mode Toggle */}
+              <div className="flex items-start justify-between gap-4">
+                {isEditing ? (
+                  <div className="flex-1 space-y-3 p-4 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-brand-500/30">
+                    <div className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center justify-between">
+                      <span>Edit Issue Details</span>
+                      <span className="font-mono text-xs text-brand-600 dark:text-brand-400">{card.formattedKey}</span>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                        Title <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={editTitle}
+                        onChange={(e) => setEditTitle(e.target.value)}
+                        className="w-full px-3 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-semibold focus:ring-1 focus:ring-brand-500"
+                        placeholder="Issue title"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                          Type
+                        </label>
+                        <select
+                          value={editType}
+                          onChange={(e) => setEditType(e.target.value as IssueType)}
+                          className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:ring-1 focus:ring-brand-500"
+                        >
+                          <option value="TASK">TASK</option>
+                          <option value="BUG">BUG</option>
+                          <option value="STORY">STORY</option>
+                          <option value="EPIC">EPIC</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                          Priority
+                        </label>
+                        <select
+                          value={editPriority}
+                          onChange={(e) => setEditPriority(e.target.value as IssuePriority)}
+                          className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:ring-1 focus:ring-brand-500"
+                        >
+                          <option value="LOW">LOW</option>
+                          <option value="MEDIUM">MEDIUM</option>
+                          <option value="HIGH">HIGH</option>
+                          <option value="URGENT">URGENT</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                          Story Points
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          value={editStoryPoints}
+                          onChange={(e) => setEditStoryPoints(e.target.value)}
+                          placeholder="e.g. 5"
+                          className="w-full px-2.5 py-1.5 text-xs font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:ring-1 focus:ring-brand-500"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                        Description
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={editDescription}
+                        onChange={(e) => setEditDescription(e.target.value)}
+                        placeholder="Add acceptance criteria or technical context..."
+                        className="w-full px-3 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:ring-1 focus:ring-brand-500"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setIsEditing(false)}
+                        className="px-3 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleSaveEdit}
+                        disabled={isSavingEdit || !editTitle.trim()}
+                        className="px-3.5 py-1 rounded-lg bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-xs disabled:opacity-50 transition-colors flex items-center gap-1.5"
+                      >
+                        {isSavingEdit ? 'Saving...' : 'Save Changes'}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex-1 space-y-2">
+                    <div className="flex items-start justify-between gap-3">
+                      <h2 className="text-base font-bold text-slate-900 dark:text-white leading-snug">
+                        {card.title}
+                      </h2>
+                      <button
+                        type="button"
+                        onClick={() => setIsEditing(true)}
+                        className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center gap-1.5 transition-colors shrink-0"
+                      >
+                        <Pencil className="w-3.5 h-3.5 text-brand-500" />
+                        <span>Edit</span>
+                      </button>
+                    </div>
+                    {((card as any).description || editDescription) && (
+                      <p className="text-xs text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/40 p-3 rounded-lg border border-slate-200 dark:border-slate-800 whitespace-pre-wrap">
+                        {(card as any).description || editDescription}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Status Transition Control (ADR-07 FSM) */}
@@ -363,9 +546,19 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
                         <span className="font-semibold text-slate-800 dark:text-slate-200">
                           {c.authorName || 'Team Member'}
                         </span>
-                        <span className="text-slate-400 font-mono">
-                          {formatTime(c.createdAt)}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-slate-400 font-mono">
+                            {formatTime(c.createdAt)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteComment(c.id)}
+                            className="p-1 rounded text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                            title="Delete comment"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
                       <p className="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-wrap">{c.body}</p>
                     </div>
