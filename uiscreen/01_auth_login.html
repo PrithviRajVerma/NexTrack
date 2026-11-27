@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NexTrack Enterprise — Authentication</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+            mono: ['JetBrains Mono', 'Menlo', 'monospace'],
+          },
+          colors: {
+            obsidian: {
+              base: '#070a10',
+              deep: '#0a0f18',
+              card: '#0e1624',
+              elevated: '#141d2e',
+              border: '#1f2b3e',
+              borderSubtle: '#182232',
+              hover: '#1b273b',
+            },
+            slateText: {
+              muted: '#64748b',
+              subtle: '#94a3b8',
+              body: '#cbd5e1',
+              bright: '#f1f5f9',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #070a10;
+      color: #cbd5e1;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .grid-bg {
+      background-image: radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#070a10] text-[#cbd5e1] flex flex-col justify-between relative selection:bg-slate-700 selection:text-white">
+  <!-- Subtle Radial Grid Texture -->
+  <div class="fixed inset-0 grid-bg pointer-events-none z-0"></div>
+
+  <!-- Enterprise Header -->
+  <header class="relative z-10 w-full border-b border-[#182232] bg-[#070a10]/90 backdrop-blur-md px-6 py-3.5">
+    <div class="max-w-6xl mx-auto flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <!-- Minimalist Monochrome Glyph -->
+        <div class="w-8 h-8 rounded-lg bg-[#141d2e] border border-[#1f2b3e] flex items-center justify-center text-slate-200 shadow-sm">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+          </svg>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-sm font-semibold tracking-tight text-white">NexTrack</span>
+          <span class="text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded border border-[#1f2b3e] bg-[#0e1624] text-[#94a3b8]">Enterprise</span>
+        </div>
+      </div>
+
+      <div class="flex items-center space-x-4 text-xs text-[#94a3b8]">
+        <div class="hidden sm:flex items-center gap-1.5 font-mono text-[11px]">
+          <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+          <span>v4.18.0-mono</span>
+        </div>
+        <span class="hidden sm:inline text-[#1f2b3e]">|</span>
+        <a href="02_kanban_board.html" class="hover:text-white transition-colors duration-150 flex items-center gap-1">
+          <span>Go to Board</span>
+          <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Center Form -->
+  <main class="relative z-10 flex-1 flex flex-col items-center justify-center px-4 py-12">
+    <div class="w-full max-w-[440px]">
+      
+      <!-- Primary Card -->
+      <div class="bg-[#0e1624] border border-[#1f2b3e] rounded-2xl shadow-2xl p-6 sm:p-8 backdrop-blur-xl relative">
+        
+        <!-- Card Header -->
+        <div class="space-y-2 mb-6">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-mono uppercase tracking-widest text-[#64748b]">
+              Identity & Access Management
+            </span>
+            <span class="inline-flex items-center gap-1 text-[11px] font-mono text-[#94a3b8] bg-[#070a10] px-2 py-0.5 rounded border border-[#1f2b3e]">
+              <svg class="w-3 h-3 text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              </svg>
+              <span>TLS 1.3</span>
+            </span>
+          </div>
+          <h2 id="card-title" class="text-xl sm:text-2xl font-semibold tracking-tight text-[#f1f5f9]">
+            Sign in to NexTrack
+          </h2>
+          <p id="card-desc" class="text-xs text-[#94a3b8] leading-relaxed">
+            Authenticate to access high-throughput issue telemetry and workspace boards.
+          </p>
+        </div>
+
+        <!-- Mode Switcher Tabs -->
+        <div class="flex bg-[#070a10] border border-[#1f2b3e] rounded-lg p-1 text-xs font-medium mb-6">
+          <button
+            type="button"
+            id="tab-signin"
+            onclick="switchMode('signin')"
+            class="flex-1 py-1.5 rounded-md flex items-center justify-center gap-2 transition-all cursor-pointer bg-[#141d2e] text-[#f1f5f9] border border-[#1f2b3e] shadow-sm font-semibold"
+          >
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>
+            </svg>
+            <span>Sign In</span>
+          </button>
+          <button
+            type="button"
+            id="tab-register"
+            onclick="switchMode('register')"
+            class="flex-1 py-1.5 rounded-md flex items-center justify-center gap-2 transition-all cursor-pointer text-[#64748b] hover:text-[#cbd5e1]"
+          >
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+              <circle cx="8.5" cy="7" r="4"/>
+              <line x1="20" y1="8" x2="20" y2="14"/>
+              <line x1="23" y1="11" x2="17" y2="11"/>
+            </svg>
+            <span>Create Account</span>
+          </button>
+        </div>
+
+        <!-- 1-Click Quick Persona Logins (Seeded Development Profiles) -->
+        <div id="seed-personas-box" class="mb-6 p-3 bg-[#070a10]/80 border border-[#182232] rounded-xl space-y-2">
+          <div class="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[#64748b]">
+            <span>Quick Sign-In (Dev Personas)</span>
+            <span class="text-slate-500">pw: Password123!</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button
+              type="button"
+              onclick="fillPersona('admin@nextrack.io', 'Alice', 'Admin')"
+              class="persona-btn text-left px-2.5 py-1.5 rounded-lg border border-[#1f2b3e] bg-[#0b101b] hover:border-slate-500 text-[#cbd5e1] hover:text-white transition-all cursor-pointer text-xs"
+            >
+              <div class="font-medium text-[11px] truncate">Alice</div>
+              <div class="text-[10px] text-[#64748b] font-mono uppercase truncate">Admin</div>
+            </button>
+            <button
+              type="button"
+              onclick="fillPersona('lead@nextrack.io', 'Bob', 'Lead')"
+              class="persona-btn text-left px-2.5 py-1.5 rounded-lg border border-[#1f2b3e] bg-[#0b101b] hover:border-slate-500 text-[#cbd5e1] hover:text-white transition-all cursor-pointer text-xs"
+            >
+              <div class="font-medium text-[11px] truncate">Bob</div>
+              <div class="text-[10px] text-[#64748b] font-mono uppercase truncate">Tech Lead</div>
+            </button>
+            <button
+              type="button"
+              onclick="fillPersona('dev1@nextrack.io', 'Charlie', 'Dev')"
+              class="persona-btn text-left px-2.5 py-1.5 rounded-lg border border-[#1f2b3e] bg-[#0b101b] hover:border-slate-500 text-[#cbd5e1] hover:text-white transition-all cursor-pointer text-xs"
+            >
+              <div class="font-medium text-[11px] truncate">Charlie</div>
+              <div class="text-[10px] text-[#64748b] font-mono uppercase truncate">Sr Dev</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- SSO Providers (Monochrome) -->
+        <div class="grid grid-cols-2 gap-2.5 mb-5">
+          <button
+            type="button"
+            onclick="simulateAuth('GitHub SSO')"
+            class="flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-medium bg-[#070a10] hover:bg-[#141d2e] text-[#cbd5e1] hover:text-white border border-[#1f2b3e] transition-colors cursor-pointer"
+          >
+            <svg class="w-4 h-4 text-slate-300 fill-current" viewBox="0 0 24 24">
+              <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
+            </svg>
+            <span>GitHub SSO</span>
+          </button>
+          <button
+            type="button"
+            onclick="simulateAuth('Google SSO')"
+            class="flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-medium bg-[#070a10] hover:bg-[#141d2e] text-[#cbd5e1] hover:text-white border border-[#1f2b3e] transition-colors cursor-pointer"
+          >
+            <svg class="w-4 h-4 fill-current text-slate-300" viewBox="0 0 24 24">
+              <path d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z"/>
+            </svg>
+            <span>Google SSO</span>
+          </button>
+        </div>
+
+        <!-- Divider -->
+        <div class="relative flex items-center justify-center mb-5">
+          <div class="w-full border-t border-[#182232]"></div>
+          <span class="bg-[#0e1624] px-2.5 text-[10px] font-mono uppercase tracking-wider text-[#64748b] absolute">
+            Or corporate credentials
+          </span>
+        </div>
+
+        <!-- Credentials Form -->
+        <form id="auth-form" onsubmit="handleFormSubmit(event)" class="space-y-4">
+          <div id="field-name" class="hidden">
+            <label class="block text-xs font-medium text-[#cbd5e1] mb-1.5">
+              Full Legal Name
+            </label>
+            <div class="relative">
+              <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#64748b]">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                  <circle cx="12" cy="7" r="4"/>
+                </svg>
+              </div>
+              <input
+                id="name-input"
+                type="text"
+                placeholder="e.g. Alice Cooper"
+                class="w-full pl-9 pr-3.5 py-2.5 rounded-lg bg-[#070a10] border border-[#1f2b3e] text-[#f1f5f9] placeholder-[#64748b] text-xs focus:outline-none focus:border-slate-400 focus:ring-1 focus:ring-slate-400 transition"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-[#cbd5e1] mb-1.5">
+              Work Email Address
+            </label>
+            <div class="relative">
+              <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#64748b]">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+                  <polyline points="22,6 12,13 2,6"/>
+                </svg>
+              </div>
+              <input
+                id="email-input"
+                type="email"
+                required
+                value="admin@nextrack.io"
+                placeholder="operator@company.com"
+                class="w-full pl-9 pr-3.5 py-2.5 rounded-lg bg-[#070a10] border border-[#1f2b3e] text-[#f1f5f9] placeholder-[#64748b] text-xs focus:outline-none focus:border-slate-400 focus:ring-1 focus:ring-slate-400 transition"
+              />
+            </div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="text-xs font-medium text-[#cbd5e1]">
+                Security Password
+              </label>
+              <span id="forgot-link" class="text-[11px] text-[#64748b] hover:text-[#94a3b8] cursor-pointer transition-colors">
+                Reset password
+              </span>
+            </div>
+            <div class="relative">
+              <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#64748b]">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                </svg>
+              </div>
+              <input
+                id="password-input"
+                type="password"
+                required
+                value="Password123!"
+                placeholder="••••••••••••"
+                class="w-full pl-9 pr-10 py-2.5 rounded-lg bg-[#070a10] border border-[#1f2b3e] text-[#f1f5f9] placeholder-[#64748b] text-xs focus:outline-none focus:border-slate-400 focus:ring-1 focus:ring-slate-400 transition"
+              />
+              <button
+                type="button"
+                onclick="togglePasswordVisibility()"
+                class="absolute inset-y-0 right-0 pr-3 flex items-center text-[#64748b] hover:text-[#cbd5e1] transition cursor-pointer"
+                title="Toggle password view"
+              >
+                <svg id="eye-icon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div id="remember-row" class="flex items-center justify-between pt-1">
+            <label class="flex items-center gap-2 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked
+                class="rounded bg-[#070a10] border-[#1f2b3e] text-slate-400 focus:ring-0 focus:ring-offset-0 w-3.5 h-3.5 cursor-pointer"
+              />
+              <span class="text-xs text-[#94a3b8]">Trust this hardware terminal</span>
+            </label>
+          </div>
+
+          <!-- Primary High-Contrast Stark Monochrome CTA -->
+          <button
+            type="submit"
+            id="submit-btn"
+            class="w-full mt-2 py-2.5 px-4 rounded-lg bg-white hover:bg-slate-100 text-[#070a10] font-semibold text-xs tracking-wide flex items-center justify-center gap-2 transition-colors shadow-sm cursor-pointer"
+          >
+            <span id="btn-text">Authenticate Session</span>
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="5" y1="12" x2="19" y2="12"/>
+              <polyline points="12 5 19 12 12 19"/>
+            </svg>
+          </button>
+        </form>
+
+        <!-- Security Compliance Micro-Bar -->
+        <div class="mt-6 pt-5 border-t border-[#182232] flex items-center justify-between text-[10px] font-mono text-[#64748b]">
+          <span>AES-256 GCM</span>
+          <span>•</span>
+          <span>SOC2 Type II</span>
+          <span>•</span>
+          <span>FIPS 140-3</span>
+        </div>
+
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Enterprise Footer -->
+  <footer class="relative z-10 w-full border-t border-[#182232] bg-[#070a10] px-6 py-4">
+    <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#64748b]">
+      <div class="flex items-center gap-2">
+        <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+        <span>© 2026 NexTrack Technologies Inc. Systems Operational.</span>
+      </div>
+      <div class="flex items-center space-x-5 text-[11px]">
+        <span class="text-[#94a3b8] hover:text-white cursor-pointer transition-colors">Security Policy</span>
+        <span class="text-[#94a3b8] hover:text-white cursor-pointer transition-colors">Privacy</span>
+        <span class="text-[#94a3b8] hover:text-white cursor-pointer transition-colors">Compliance Audit</span>
+        <span class="font-mono text-slate-400">99.99% Uptime</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Interactivity Script -->
+  <script>
+    let currentMode = 'signin';
+
+    function switchMode(mode) {
+      currentMode = mode;
+      const tabSignIn = document.getElementById('tab-signin');
+      const tabRegister = document.getElementById('tab-register');
+      const fieldName = document.getElementById('field-name');
+      const forgotLink = document.getElementById('forgot-link');
+      const rememberRow = document.getElementById('remember-row');
+      const seedBox = document.getElementById('seed-personas-box');
+      const cardTitle = document.getElementById('card-title');
+      const cardDesc = document.getElementById('card-desc');
+      const btnText = document.getElementById('btn-text');
+
+      if (mode === 'signin') {
+        tabSignIn.className = 'flex-1 py-1.5 rounded-md flex items-center justify-center gap-2 transition-all cursor-pointer bg-[#141d2e] text-[#f1f5f9] border border-[#1f2b3e] shadow-sm font-semibold';
+        tabRegister.className = 'flex-1 py-1.5 rounded-md flex items-center justify-center gap-2 transition-all cursor-pointer text-[#64748b] hover:text-[#cbd5e1]';
+        fieldName.classList.add('hidden');
+        forgotLink.classList.remove('hidden');
+        rememberRow.classList.remove('hidden');
+        seedBox.classList.remove('hidden');
+        cardTitle.innerText = 'Sign in to NexTrack';
+        cardDesc.innerText = 'Authenticate to access high-throughput issue telemetry and workspace boards.';
+        btnText.innerText = 'Authenticate Session';
+      } else {
+        tabRegister.className = 'flex-1 py-1.5 rounded-md flex items-center justify-center gap-2 transition-all cursor-pointer bg-[#141d2e] text-[#f1f5f9] border border-[#1f2b3e] shadow-sm font-semibold';
+        tabSignIn.className = 'flex-1 py-1.5 rounded-md flex items-center justify-center gap-2 transition-all cursor-pointer text-[#64748b] hover:text-[#cbd5e1]';
+        fieldName.classList.remove('hidden');
+        forgotLink.classList.add('hidden');
+        rememberRow.classList.add('hidden');
+        seedBox.classList.add('hidden');
+        cardTitle.innerText = 'Register New Account';
+        cardDesc.innerText = 'Provision a new operator profile with zero-trust RBAC access control.';
+        btnText.innerText = 'Create Organization Account';
+      }
+    }
+
+    function fillPersona(email, name, role) {
+      document.getElementById('email-input').value = email;
+      document.getElementById('password-input').value = 'Password123!';
+      const btns = document.querySelectorAll('.persona-btn');
+      btns.forEach(b => b.classList.remove('border-slate-400', 'bg-[#141d2e]'));
+      event.currentTarget.classList.add('border-slate-400', 'bg-[#141d2e]');
+    }
+
+    function togglePasswordVisibility() {
+      const input = document.getElementById('password-input');
+      const eyeIcon = document.getElementById('eye-icon');
+      if (input.type === 'password') {
+        input.type = 'text';
+        eyeIcon.innerHTML = `
+          <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
+          <line x1="1" y1="1" x2="23" y2="23"/>
+        `;
+      } else {
+        input.type = 'password';
+        eyeIcon.innerHTML = `
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+          <circle cx="12" cy="12" r="3"/>
+        `;
+      }
+    }
+
+    function simulateAuth(provider) {
+      const btn = document.getElementById('submit-btn');
+      btn.innerHTML = `<span class="inline-block w-4 h-4 border-2 border-slate-900 border-t-transparent rounded-full animate-spin"></span> Connecting to ${provider}...`;
+      setTimeout(() => {
+        window.location.href = '02_kanban_board.html';
+      }, 700);
+    }
+
+    function handleFormSubmit(e) {
+      e.preventDefault();
+      const btn = document.getElementById('submit-btn');
+      btn.innerHTML = `<span class="inline-block w-4 h-4 border-2 border-slate-900 border-t-transparent rounded-full animate-spin"></span> Authenticating...`;
+      setTimeout(() => {
+        window.location.href = '02_kanban_board.html';
+      }, 600);
+    }
+  </script>
+</body>
+</html>

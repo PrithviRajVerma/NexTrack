@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NexTrack — Workspace Projects Hub (Screen 8)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+            mono: ['JetBrains Mono', 'Menlo', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#EEF2FF', 100: '#E0E7FF', 200: '#C7D2FE', 300: '#A5B4FC',
+              400: '#818CF8', 500: '#6366F1', 600: '#4F46E5', 700: '#4338CA',
+              800: '#3730A3', 900: '#312E81',
+            },
+            dark: {
+              bg: '#0A0D14', surface: '#111622', card: '#161D2E', cardHover: '#1B2438',
+              columnBg: '#0E131E', border: '#20283E', borderSubtle: '#182033',
+              borderHighlight: '#2E3A5A', text: '#F1F5F9', muted: '#94A3B8', subtle: '#64748B',
+            },
+            light: {
+              bg: '#F8FAFC', surface: '#FFFFFF', card: '#FFFFFF', cardHover: '#F8FAFC',
+              columnBg: '#F1F5F9', border: '#E2E8F0', borderSubtle: '#EDF2F7',
+              borderHighlight: '#CBD5E1', text: '#0F172A', muted: '#475569', subtle: '#94A3B8',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    .dark ::-webkit-scrollbar-thumb { background: #232B40; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+  </style>
+</head>
+<body class="bg-light-bg dark:bg-dark-bg text-light-text dark:text-dark-text font-sans antialiased h-screen overflow-hidden flex flex-col selection:bg-brand-500 selection:text-white">
+
+  <!-- Top Navigation Header -->
+  <header class="h-13 border-b border-light-border dark:border-dark-border bg-light-surface/95 dark:bg-dark-surface/95 backdrop-blur-md px-4 flex items-center justify-between shrink-0 z-30 py-2">
+    <div class="flex items-center space-x-3">
+      <div class="flex items-center space-x-2">
+        <div class="w-8 h-8 rounded-lg bg-brand-600 flex items-center justify-center text-white font-extrabold text-sm shadow-sm">
+          NX
+        </div>
+        <div class="flex flex-col">
+          <span class="text-sm font-bold tracking-tight text-light-text dark:text-white flex items-center gap-1.5">
+            NexTrack
+            <span class="text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.2 rounded border border-light-border dark:border-dark-border bg-slate-100 dark:bg-dark-card text-light-subtle dark:text-dark-subtle">
+              Enterprise
+            </span>
+          </span>
+          <span class="text-[11px] text-light-subtle dark:text-dark-subtle">Acme Corp Workspace</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Controls -->
+    <div class="flex items-center space-x-3 text-xs">
+      <a href="02_kanban_board.html" class="px-2.5 py-1.5 rounded-lg border border-light-border dark:border-dark-border text-light-muted dark:text-dark-muted hover:text-light-text dark:hover:text-white hover:bg-slate-100 dark:hover:bg-dark-card transition-colors flex items-center gap-1.5">
+        <span>Active Board</span>
+        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+      </a>
+      <button onclick="document.documentElement.classList.toggle('dark')" class="p-1.5 rounded-lg border border-light-border dark:border-dark-border text-light-muted dark:text-dark-muted hover:text-light-text dark:hover:text-white transition-colors" title="Toggle Theme">
+        🌓
+      </button>
+      <a href="01_auth_login.html" class="flex items-center gap-2 pl-2 border-l border-light-border dark:border-dark-border">
+        <div class="w-7 h-7 rounded-full bg-brand-600 text-white font-bold flex items-center justify-center text-xs">
+          A
+        </div>
+        <span class="font-medium text-xs hidden sm:inline">Alice Admin</span>
+      </a>
+    </div>
+  </header>
+
+  <div class="flex flex-1 min-h-0 overflow-hidden">
+    <!-- Sidebar -->
+    <aside class="w-60 border-r border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface p-3 flex flex-col justify-between shrink-0">
+      <div class="space-y-4">
+        <div class="px-2 text-[10px] font-bold uppercase tracking-wider text-light-subtle dark:text-dark-subtle">
+          Navigation
+        </div>
+        <nav class="space-y-1 text-xs font-medium">
+          <a href="08_projects_hub.html" class="flex items-center justify-between px-2.5 py-1.5 rounded-md bg-brand-500/10 dark:bg-brand-500/20 text-brand-600 dark:text-brand-400 font-semibold border border-brand-500/20">
+            <span class="flex items-center gap-2">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+              Projects Hub
+            </span>
+            <span class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-brand-500/20">4</span>
+          </a>
+          <a href="02_kanban_board.html" class="flex items-center justify-between px-2.5 py-1.5 rounded-md text-light-muted dark:text-dark-muted hover:text-light-text dark:hover:text-white hover:bg-slate-100 dark:hover:bg-dark-card transition-colors">
+            <span class="flex items-center gap-2">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2"/></svg>
+              Kanban Board
+            </span>
+          </a>
+          <a href="04_backlog_planning.html" class="flex items-center justify-between px-2.5 py-1.5 rounded-md text-light-muted dark:text-dark-muted hover:text-light-text dark:hover:text-white hover:bg-slate-100 dark:hover:bg-dark-card transition-colors">
+            <span class="flex items-center gap-2">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+              Backlog Planning
+            </span>
+          </a>
+          <a href="05_development_hub.html" class="flex items-center justify-between px-2.5 py-1.5 rounded-md text-light-muted dark:text-dark-muted hover:text-light-text dark:hover:text-white hover:bg-slate-100 dark:hover:bg-dark-card transition-colors">
+            <span class="flex items-center gap-2">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2"/></svg>
+              Development Hub
+            </span>
+          </a>
+          <a href="06_github_integration_settings.html" class="flex items-center justify-between px-2.5 py-1.5 rounded-md text-light-muted dark:text-dark-muted hover:text-light-text dark:hover:text-white hover:bg-slate-100 dark:hover:bg-dark-card transition-colors">
+            <span class="flex items-center gap-2">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              GitHub Settings
+            </span>
+          </a>
+          <a href="07_project_settings_members.html" class="flex items-center justify-between px-2.5 py-1.5 rounded-md text-light-muted dark:text-dark-muted hover:text-light-text dark:hover:text-white hover:bg-slate-100 dark:hover:bg-dark-card transition-colors">
+            <span class="flex items-center gap-2">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+              Team & Roles
+            </span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Quick Switch to Single Page Prototype -->
+      <div class="p-3 bg-slate-100 dark:bg-dark-card rounded-xl border border-light-border dark:border-dark-border text-xs space-y-2">
+        <div class="font-semibold text-light-text dark:text-white">Interactive SPA Mode</div>
+        <p class="text-[11px] text-light-muted dark:text-dark-muted">Open all screens in a single interactive tab flow.</p>
+        <a href="index.html" class="block text-center py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 text-white font-semibold text-xs transition-colors">
+          Open Unified App
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 overflow-y-auto bg-slate-50/60 dark:bg-dark-bg p-6 lg:p-8 space-y-6">
+      
+      <!-- Top Title Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-4 bg-light-surface dark:bg-dark-surface p-5 rounded-xl border border-light-border dark:border-dark-border">
+        <div>
+          <h1 class="text-xl font-bold text-light-text dark:text-white flex items-center gap-2">
+            <span>Workspace Projects Hub</span>
+            <span class="text-xs font-mono px-2 py-0.5 rounded bg-indigo-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/20">Acme Corp</span>
+          </h1>
+          <p class="text-xs text-light-muted dark:text-dark-muted mt-1">
+            Multi-tenant workspace isolation. Project keys scoped per workspace: <code class="font-mono text-brand-600 dark:text-brand-400 font-semibold">UNIQUE(workspace_id, project_key)</code>.
+          </p>
+        </div>
+        <button onclick="openModal()" class="px-3.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-500 text-white font-semibold text-xs shadow-sm flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+          <span>Create New Project</span>
+        </button>
+      </div>
+
+      <!-- Quick Metrics Bar -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div class="p-4 rounded-xl bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border space-y-1">
+          <div class="text-[11px] font-mono uppercase text-light-subtle dark:text-dark-subtle">Total Projects</div>
+          <div class="text-2xl font-bold text-light-text dark:text-white">4</div>
+          <div class="text-[10px] text-emerald-500">100% active health</div>
+        </div>
+        <div class="p-4 rounded-xl bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border space-y-1">
+          <div class="text-[11px] font-mono uppercase text-light-subtle dark:text-dark-subtle">Tracked Issues</div>
+          <div class="text-2xl font-bold text-light-text dark:text-white">41</div>
+          <div class="text-[10px] text-light-subtle dark:text-dark-subtle">Across 3 active sprints</div>
+        </div>
+        <div class="p-4 rounded-xl bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border space-y-1">
+          <div class="text-[11px] font-mono uppercase text-light-subtle dark:text-dark-subtle">Linked Repos</div>
+          <div class="text-2xl font-bold text-light-text dark:text-white">7</div>
+          <div class="text-[10px] text-brand-500 font-mono">GitHub App connected</div>
+        </div>
+        <div class="p-4 rounded-xl bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border space-y-1">
+          <div class="text-[11px] font-mono uppercase text-light-subtle dark:text-dark-subtle">Team Members</div>
+          <div class="text-2xl font-bold text-light-text dark:text-white">12</div>
+          <div class="text-[10px] text-light-subtle dark:text-dark-subtle">RBAC enabled</div>
+        </div>
+      </div>
+
+      <!-- Projects Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+        
+        <!-- Project 1 (Active Core Platform) -->
+        <div onclick="window.location.href='02_kanban_board.html'" class="p-5 rounded-xl bg-light-surface dark:bg-dark-surface border-2 border-brand-500 shadow-md cursor-pointer hover:scale-[1.01] transition-all space-y-3 relative group">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-sm font-bold text-brand-600 dark:text-brand-400 bg-brand-500/10 px-2 py-0.5 rounded">NT</span>
+            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 font-bold">CURRENT ACTIVE</span>
+          </div>
+          <h3 class="text-base font-bold text-light-text dark:text-white group-hover:text-brand-500 transition-colors">Core Platform</h3>
+          <p class="text-xs text-light-muted dark:text-dark-muted leading-relaxed">
+            Modular monolith backend, transactional webhook inbox worker, and GitHub App integration layer.
+          </p>
+          <div class="pt-3 border-t border-light-border dark:border-dark-border flex items-center justify-between text-xs text-light-subtle dark:text-dark-subtle font-mono">
+            <span>9 issues active</span>
+            <span>3 repos linked</span>
+          </div>
+        </div>
+
+        <!-- Project 2 (CLI) -->
+        <div onclick="window.location.href='02_kanban_board.html'" class="p-5 rounded-xl bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-sm hover:border-brand-500/50 cursor-pointer hover:scale-[1.01] transition-all space-y-3 relative group">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-sm font-bold text-light-text dark:text-white bg-slate-100 dark:bg-dark-card px-2 py-0.5 rounded">CLI</span>
+            <span class="text-[10px] font-mono text-light-subtle dark:text-dark-subtle">Sprint 4</span>
+          </div>
+          <h3 class="text-base font-bold text-light-text dark:text-white group-hover:text-brand-500 transition-colors">Developer CLI Tooling</h3>
+          <p class="text-xs text-light-muted dark:text-dark-muted leading-relaxed">
+            Command line interface for fast branch creation, issue transition commands, and local git hooks.
+          </p>
+          <div class="pt-3 border-t border-light-border dark:border-dark-border flex items-center justify-between text-xs text-light-subtle dark:text-dark-subtle font-mono">
+            <span>14 issues</span>
+            <span>1 repo linked</span>
+          </div>
+        </div>
+
+        <!-- Project 3 (Billing) -->
+        <div onclick="window.location.href='02_kanban_board.html'" class="p-5 rounded-xl bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-sm hover:border-brand-500/50 cursor-pointer hover:scale-[1.01] transition-all space-y-3 relative group">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-sm font-bold text-light-text dark:text-white bg-slate-100 dark:bg-dark-card px-2 py-0.5 rounded">BILL</span>
+            <span class="text-[10px] font-mono text-light-subtle dark:text-dark-subtle">Planning</span>
+          </div>
+          <h3 class="text-base font-bold text-light-text dark:text-white group-hover:text-brand-500 transition-colors">Billing & Metering Service</h3>
+          <p class="text-xs text-light-muted dark:text-dark-muted leading-relaxed">
+            Usage-based seat metering, Stripe webhook synchronizer, and customer invoicing portal.
+          </p>
+          <div class="pt-3 border-t border-light-border dark:border-dark-border flex items-center justify-between text-xs text-light-subtle dark:text-dark-subtle font-mono">
+            <span>6 issues</span>
+            <span>1 repo linked</span>
+          </div>
+        </div>
+
+        <!-- Project 4 (Mobile) -->
+        <div onclick="window.location.href='02_kanban_board.html'" class="p-5 rounded-xl bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-sm hover:border-brand-500/50 cursor-pointer hover:scale-[1.01] transition-all space-y-3 relative group">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-sm font-bold text-light-text dark:text-white bg-slate-100 dark:bg-dark-card px-2 py-0.5 rounded">MOB</span>
+            <span class="text-[10px] font-mono text-light-subtle dark:text-dark-subtle">Backlog</span>
+          </div>
+          <h3 class="text-base font-bold text-light-text dark:text-white group-hover:text-brand-500 transition-colors">Mobile Companion App</h3>
+          <p class="text-xs text-light-muted dark:text-dark-muted leading-relaxed">
+            Cross-platform React Native app for on-call issue triage, incident alerts, and PR approval triggers.
+          </p>
+          <div class="pt-3 border-t border-light-border dark:border-dark-border flex items-center justify-between text-xs text-light-subtle dark:text-dark-subtle font-mono">
+            <span>12 issues</span>
+            <span>2 repos linked</span>
+          </div>
+        </div>
+
+      </div>
+
+    </main>
+  </div>
+
+  <!-- Modal: Create New Project -->
+  <div id="projectModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md bg-light-surface dark:bg-dark-surface rounded-xl border border-light-border dark:border-dark-border shadow-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-light-border dark:border-dark-border pb-3">
+        <h3 class="text-sm font-bold text-light-text dark:text-white">Create New Project</h3>
+        <button onclick="closeModal()" class="text-light-muted dark:text-dark-muted hover:text-white cursor-pointer">✕</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-medium text-light-subtle dark:text-dark-subtle mb-1">Project Name</label>
+          <input id="projName" type="text" placeholder="e.g. Real-Time Telemetry" class="w-full bg-slate-100 dark:bg-dark-card border border-light-border dark:border-dark-border rounded-lg px-3 py-2 text-light-text dark:text-white focus:outline-none focus:ring-1 focus:ring-brand-500" />
+        </div>
+        <div>
+          <label class="block font-medium text-light-subtle dark:text-dark-subtle mb-1">Project Key (Uppercase, 2-6 chars)</label>
+          <input id="projKey" type="text" placeholder="e.g. TEL" class="w-full bg-slate-100 dark:bg-dark-card border border-light-border dark:border-dark-border rounded-lg px-3 py-2 text-light-text dark:text-white font-mono focus:outline-none focus:ring-1 focus:ring-brand-500" />
+        </div>
+        <div>
+          <label class="block font-medium text-light-subtle dark:text-dark-subtle mb-1">Project Lead</label>
+          <select class="w-full bg-slate-100 dark:bg-dark-card border border-light-border dark:border-dark-border rounded-lg px-3 py-2 text-light-text dark:text-white focus:outline-none focus:ring-1 focus:ring-brand-500">
+            <option>Alice Admin (alice@nextrack.io)</option>
+            <option>Bob Vance (lead@nextrack.io)</option>
+            <option>Charlie Dev (dev1@nextrack.io)</option>
+          </select>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2 border-t border-light-border dark:border-dark-border">
+        <button onclick="closeModal()" class="px-3 py-1.5 rounded-lg border border-light-border dark:border-dark-border text-xs font-semibold text-light-muted dark:text-dark-muted cursor-pointer">Cancel</button>
+        <button onclick="createProject()" class="px-3 py-1.5 rounded-lg bg-brand-600 text-white text-xs font-semibold cursor-pointer">Create Project</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function openModal() {
+      document.getElementById('projectModal').classList.remove('hidden');
+    }
+    function closeModal() {
+      document.getElementById('projectModal').classList.add('hidden');
+    }
+    function createProject() {
+      const name = document.getElementById('projName').value;
+      if (!name) return;
+      alert(`Project "${name}" created successfully!`);
+      closeModal();
+    }
+  </script>
+</body>
+</html>

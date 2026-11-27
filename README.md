@@ -44,19 +44,68 @@ The repository includes design mockups and theme prototypes:
 
 ## 🗺️ Implementation Roadmap
 
-NexTrack follows a phased engineering roadmap:
-- **Phase 0:** Repository initialization, design freeze & documentation baseline. *(Completed)*
-- **Phase 1:** Spring Boot 3 & React skeleton with PostgreSQL Flyway migrations.
-- **Phase 2:** Multi-tenant workspace management, RBAC, and project key allocation.
-- **Phase 3:** Issue aggregate, atomic monotonic issue numbering, and optimistic locking.
-- **Phase 4:** Validated issue workflow state machine & audit logging.
-- **Phase 5:** End-to-end Issue Board UI with optimistic React updates.
-- **Phase 6:** In-app notifications & Transactional Outbox pattern.
-- **Phase 7:** Search, filtering, and rich attachments.
-- **Phase 8:** Development Module & GitHub App Webhook Inbox integration.
-- **Phase 9:** Automatic issue-key extraction, branch/commit/PR tracking & manual linking.
-- **Phase 10:** CI/CD build & deployment tracking.
-- **Phase 11:** Development analytics, cycle time metrics & performance benchmarks.
+NexTrack follows a phased engineering roadmap — **All Phases Completed & Verified** ✅:
+- **Phase 0:** Baseline & Design Freeze (Architecture spec, 12 ADRs, interactive prototype SPA) `COMPLETED` ✅
+- **Phase 1:** Backend & Frontend Scaffolding (Spring Boot 3, Java 21, Vite/React, Docker Compose, Flyway) `COMPLETED` ✅
+- **Phase 2:** Multi-tenant workspace management, RBAC, and RS256 JWT refresh token rotation `COMPLETED` ✅
+- **Phase 2.5:** Federated Multi-Provider OAuth2 (GitHub & Google OAuth2, AES cookie state, account linking) `COMPLETED` ✅
+- **Phase 3:** Issue aggregate, atomic monotonic issue numbering (`NT-101`), and optimistic locking `COMPLETED` ✅
+- **Phase 4:** Validated issue workflow state machine (5-state FSM), comments & audit logging `COMPLETED` ✅
+- **Phase 5:** End-to-end Issue Board UI with optimistic React updates and conflict rollback `COMPLETED` ✅
+- **Phase 6:** In-app notifications & Transactional Outbox pattern with `SKIP LOCKED` worker `COMPLETED` ✅
+- **Phase 7:** Search, filtering, and rich file attachments with magic-byte validation `COMPLETED` ✅
+- **Phase 8:** Development Module & GitHub App Webhook Inbox with raw-byte HMAC filter & 2-phase claim `COMPLETED` ✅
+- **Phase 9:** Automatic issue-key extraction, branch/commit/PR tracking & manual linking `COMPLETED` ✅
+- **Phase 10:** CI/CD build & deployment telemetry pipeline tracking GitHub Actions workflows `COMPLETED` ✅
+- **Phase 11:** ShedLock distributed locks, 10k seed runner, Prometheus/Grafana, and k6 benchmark suite `COMPLETED` ✅
+
+---
+
+## 🚀 Quickstart & Deployment Guide
+
+NexTrack is fully containerized and production-ready. You can run the entire platform with a single command.
+
+### 1. One-Click Containerized Production Deployment
+```bash
+# Build and run PostgreSQL, Backend, Frontend (Nginx), Prometheus, and Grafana
+docker compose up -d --build
+```
+Once started:
+- **Frontend SPA:** [http://localhost:3000](http://localhost:3000) (Proxies API requests through Nginx to backend)
+- **Backend API & Actuator:** [http://localhost:8080](http://localhost:8080)
+- **Prometheus Metrics:** [http://localhost:9090](http://localhost:9090)
+- **Grafana Dashboard:** [http://localhost:3001](http://localhost:3001) (`admin` / `admin`)
+
+### 2. Local Development Mode
+```bash
+# Start PostgreSQL database container
+make db
+
+# In terminal 1: Run Spring Boot backend (Flyway automatically migrates schema)
+make backend
+
+# In terminal 2: Run React Vite dev server
+make frontend
+```
+
+### 3. High-Throughput Demo Data Seeder (10,000+ Issues)
+Populate 10,000 issues, 10 users, 2 workspaces, 3 projects, 1,000 commits, 200 PRs, and 150 builds/deployments:
+```bash
+make seed
+# Or run with Gradle argument:
+cd backend && ./gradlew bootRun --args='--spring.profiles.active=local,seed'
+```
+
+### 4. Running the Automated Test Suite
+```bash
+# Run all 111 backend unit, architectural, and Testcontainers integration tests
+make test
+```
+
+### 5. Running Load Benchmarks (k6)
+```bash
+./scripts/load-tests/run-benchmarks.sh
+```
 
 ---
 
