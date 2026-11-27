@@ -1,4 +1,4 @@
-.PHONY: help dev db db-down backend frontend test build clean
+.PHONY: help dev db db-down backend frontend test build prod seed clean
 
 help: ## Show this help message
 	@echo "NexTrack Development Commands:"
@@ -27,6 +27,12 @@ test: ## Run backend unit & integration tests
 build: ## Build backend and frontend distribution
 	cd backend && ./gradlew build -x test
 	cd frontend && npm run build
+
+prod: ## Build and start the entire containerized production stack
+	docker compose up -d --build
+
+seed: ## Run Spring Boot backend with demo seeder (10k issues, git telemetry)
+	cd backend && ./gradlew bootRun --args='--spring.profiles.active=local,seed'
 
 clean: ## Clean up local build artifacts and containers
 	docker compose down -v
