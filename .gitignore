@@ -4,6 +4,11 @@ Thumbs.db
 *.bak
 *.tmp
 
+# Environment files
+.env
+.env.local
+.env.*.local
+
 # IDE & Editor files
 .idea/
 .vscode/
