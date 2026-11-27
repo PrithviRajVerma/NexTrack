@@ -2,9 +2,10 @@ import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { MainLayout } from './layouts/MainLayout';
 import { AuthLayout } from './layouts/AuthLayout';
 import { KanbanBoard } from '@/features/board';
-import { ArchitectureDashboard } from '@/features/dashboard';
 import { LoginForm } from '@/features/auth';
 import { ProjectDevelopmentView } from '@/features/development';
+import { BacklogPlanningView } from '@/features/backlog';
+import { ProjectSettingsView, GitHubIntegrationView } from '@/features/settings';
 
 export const router = createBrowserRouter([
   {
@@ -20,18 +21,28 @@ export const router = createBrowserRouter([
         element: <KanbanBoard />,
       },
       {
+        path: 'backlog',
+        element: <BacklogPlanningView />,
+      },
+      {
         path: 'development',
-        element: (
-          <ProjectDevelopmentView
-            projectId="00000000-0000-0000-0000-000000000001"
-            projectKey="NT"
-            projectName="NexTrack Core Platform"
-          />
-        ),
+        element: <ProjectDevelopmentView />,
       },
       {
         path: 'dashboard',
-        element: <ArchitectureDashboard />,
+        element: <Navigate to="/" replace />,
+      },
+      {
+        path: 'settings',
+        element: <Navigate to="/settings/members" replace />,
+      },
+      {
+        path: 'settings/members',
+        element: <ProjectSettingsView />,
+      },
+      {
+        path: 'settings/integrations',
+        element: <GitHubIntegrationView />,
       },
       {
         path: '*',

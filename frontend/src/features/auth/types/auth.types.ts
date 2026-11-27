@@ -3,6 +3,12 @@ export interface LoginCredentials {
   password?: string;
 }
 
+export interface RegisterCredentials {
+  email: string;
+  displayName: string;
+  password?: string;
+}
+
 export interface AuthTokens {
   accessToken: string;
   tokenType: string;

@@ -1,10 +1,15 @@
 import { apiClient } from '@/lib/axios';
 import { ENDPOINTS } from '@/services/api/endpoints';
-import { LoginCredentials, AuthUserResponse } from '../types/auth.types';
+import { LoginCredentials, RegisterCredentials, AuthUserResponse } from '../types/auth.types';
 
 export const authApi = {
   login: async (credentials: LoginCredentials): Promise<AuthUserResponse> => {
     const res = await apiClient.post<AuthUserResponse>(ENDPOINTS.AUTH.LOGIN, credentials);
+    return res.data;
+  },
+
+  register: async (credentials: RegisterCredentials): Promise<AuthUserResponse> => {
+    const res = await apiClient.post<AuthUserResponse>(ENDPOINTS.AUTH.REGISTER, credentials);
     return res.data;
   },
 

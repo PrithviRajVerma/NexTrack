@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { UserProfile } from '@/types/global';
 import { getStoredToken, setStoredToken, clearStoredToken } from '@/services/api/interceptors';
+import { apiClient } from '@/lib/axios';
+import { ENDPOINTS } from '@/services/api/endpoints';
 
 interface AuthState {
   user: UserProfile | null;
@@ -51,6 +53,23 @@ export const authStore = {
       isLoading: false,
     };
     notify();
+  },
+  initAuth: async () => {
+    const existingToken = getStoredToken();
+    if (!existingToken) {
+      // Auto-authenticate with local demo user if unauthenticated
+      try {
+        const res = await apiClient.post(ENDPOINTS.AUTH.LOGIN, {
+          email: 'admin@nextrack.io',
+          password: 'Password123!',
+        });
+        if (res.data?.accessToken) {
+          authStore.setAuth(res.data.user, res.data.accessToken);
+        }
+      } catch {
+        // demo login failed, fallback
+      }
+    }
   },
   subscribe: (listener: (state: AuthState) => void) => {
     listeners.add(listener);
