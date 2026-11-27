@@ -114,14 +114,14 @@ public class DemoSeedRunner implements ApplicationRunner {
 
         // Workspace Memberships
         for (int i = 0; i < userIds.size(); i++) {
-            String role = (i == 0) ? "OWNER" : (i == 1) ? "ADMIN" : "MEMBER";
+            String role = (i == 0) ? "WORKSPACE_ADMIN" : "MEMBER";
             jdbcTemplate.update(
                     "INSERT INTO workspace_memberships (workspace_id, user_id, role, joined_at) VALUES (?, ?, ?, ?)",
                     wsNextGen, userIds.get(i), role, Timestamp.from(now)
             );
             jdbcTemplate.update(
                     "INSERT INTO workspace_memberships (workspace_id, user_id, role, joined_at) VALUES (?, ?, ?, ?)",
-                    wsAcme, userIds.get(i), (i == 1) ? "OWNER" : role, Timestamp.from(now)
+                    wsAcme, userIds.get(i), (i == 1) ? "WORKSPACE_ADMIN" : role, Timestamp.from(now)
             );
         }
 
