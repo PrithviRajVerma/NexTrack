@@ -45,6 +45,7 @@ export const authStore = {
     notify();
   },
   logout: () => {
+    apiClient.post(ENDPOINTS.AUTH.LOGOUT).catch(() => {});
     clearStoredToken();
     globalAuthState = {
       user: null,
@@ -54,7 +55,29 @@ export const authStore = {
     };
     notify();
   },
+  refreshSession: async (): Promise<boolean> => {
+    try {
+      const res = await apiClient.post(ENDPOINTS.AUTH.REFRESH);
+      if (res.data?.accessToken && res.data?.user) {
+        authStore.setAuth(res.data.user, res.data.accessToken);
+        return true;
+      }
+    } catch {
+      // No valid refresh cookie
+    }
+    return false;
+  },
   initAuth: async () => {
+    if (globalAuthState.user) {
+      return;
+    }
+
+    // Exchange HttpOnly refresh_token cookie (covers OAuth2 login and page reload)
+    const refreshed = await authStore.refreshSession();
+    if (refreshed) {
+      return;
+    }
+
     const existingToken = getStoredToken();
     if (!existingToken) {
       // Auto-authenticate with local demo user if unauthenticated

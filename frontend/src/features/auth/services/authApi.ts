@@ -17,8 +17,8 @@ export const authApi = {
     await apiClient.post(ENDPOINTS.AUTH.LOGOUT);
   },
 
-  refreshToken: async (): Promise<{ accessToken: string }> => {
-    const res = await apiClient.post<{ accessToken: string }>(ENDPOINTS.AUTH.REFRESH);
+  refreshToken: async (): Promise<AuthUserResponse> => {
+    const res = await apiClient.post<AuthUserResponse>(ENDPOINTS.AUTH.REFRESH);
     return res.data;
   },
 };
