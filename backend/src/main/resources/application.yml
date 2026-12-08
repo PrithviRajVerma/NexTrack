@@ -98,6 +98,9 @@ nextrack:
     max-file-size-bytes: 10485760 # 10 MB
   integrations:
     github:
+      app-id: ${NEXTRACK_INTEGRATIONS_GITHUB_APP_ID:123456}
+      app-slug: ${NEXTRACK_INTEGRATIONS_GITHUB_APP_SLUG:}
+      private-key: ${NEXTRACK_INTEGRATIONS_GITHUB_PRIVATE_KEY:}
       webhook:
         max-body-bytes: 2097152 # 2 MB strict body limit
         secret: ${NEXTRACK_INTEGRATIONS_GITHUB_WEBHOOK_SECRET:mock_webhook_secret}

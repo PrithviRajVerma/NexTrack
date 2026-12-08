@@ -31,6 +31,16 @@ public class DevelopmentController {
     // GitHub App & Repository Management
     // -------------------------------------------------------------------------
 
+    @GetMapping("/integrations/github/config")
+    public ResponseEntity<GitHubIntegrationConfigResponse> getGitHubConfig() {
+        return ResponseEntity.ok(developmentService.getGitHubIntegrationConfig());
+    }
+
+    @GetMapping("/integrations/github/webhooks/events")
+    public ResponseEntity<List<WebhookInboxEventResponse>> listRecentWebhookEvents() {
+        return ResponseEntity.ok(developmentService.listRecentWebhookEvents());
+    }
+
     @PostMapping("/workspaces/{workspaceId}/integrations/github")
     public ResponseEntity<InstallationResponse> registerInstallation(
             @PathVariable UUID workspaceId,
@@ -38,6 +48,18 @@ public class DevelopmentController {
     ) {
         InstallationResponse response = developmentService.registerInstallation(workspaceId, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @PostMapping("/workspaces/{workspaceId}/integrations/github/callback")
+    public ResponseEntity<InstallationResponse> completeInstallationCallback(
+            @PathVariable UUID workspaceId,
+            @RequestBody InstallationCallbackRequest request
+    ) {
+        InstallationResponse response = developmentService.completeGitHubInstallationCallback(
+                workspaceId,
+                request.installationId()
+        );
+        return ResponseEntity.ok(response);
     }
 
     @GetMapping("/workspaces/{workspaceId}/integrations/github")
@@ -58,6 +80,12 @@ public class DevelopmentController {
     @GetMapping("/integrations/github/installations/{installationId}/repositories")
     public ResponseEntity<List<ConnectedRepositoryResponse>> listRepositories(@PathVariable UUID installationId) {
         List<ConnectedRepositoryResponse> response = developmentService.listRepositoriesForInstallation(installationId);
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/integrations/github/installations/{installationId}/repositories/sync")
+    public ResponseEntity<List<ConnectedRepositoryResponse>> syncRepositories(@PathVariable UUID installationId) {
+        List<ConnectedRepositoryResponse> response = developmentService.syncInstallationRepositories(installationId);
         return ResponseEntity.ok(response);
     }
 

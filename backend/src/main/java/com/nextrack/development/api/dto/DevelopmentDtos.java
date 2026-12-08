@@ -13,6 +13,11 @@ public class DevelopmentDtos {
             String permissions
     ) {}
 
+    public record InstallationCallbackRequest(
+            Long installationId,
+            String setupAction
+    ) {}
+
     public record InstallationResponse(
             UUID id,
             UUID workspaceId,
@@ -46,6 +51,25 @@ public class DevelopmentDtos {
 
     public record ProjectRepositoryLinkRequest(
             UUID repositoryId
+    ) {}
+
+    public record GitHubIntegrationConfigResponse(
+            String appId,
+            String appSlug,
+            String installUrl,
+            boolean appConfigured
+    ) {}
+
+    public record WebhookInboxEventResponse(
+            UUID id,
+            String provider,
+            String deliveryId,
+            String eventType,
+            String status,
+            int retryCount,
+            String errorMessage,
+            Instant receivedAt,
+            Instant processedAt
     ) {}
 
     public record LinkedBranchResponse(

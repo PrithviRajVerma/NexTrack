@@ -8,6 +8,8 @@ import org.springframework.context.annotation.Configuration;
 public class GitHubAppProperties {
 
     private String appId = "123456";
+    private String appSlug = "";
+    private String apiBaseUrl = "https://api.github.com";
     private String privateKey = "";
     private WebhookProperties webhook = new WebhookProperties();
 
@@ -17,6 +19,22 @@ public class GitHubAppProperties {
 
     public void setAppId(String appId) {
         this.appId = appId;
+    }
+
+    public String getAppSlug() {
+        return appSlug;
+    }
+
+    public void setAppSlug(String appSlug) {
+        this.appSlug = appSlug;
+    }
+
+    public String getApiBaseUrl() {
+        return apiBaseUrl;
+    }
+
+    public void setApiBaseUrl(String apiBaseUrl) {
+        this.apiBaseUrl = apiBaseUrl;
     }
 
     public String getPrivateKey() {

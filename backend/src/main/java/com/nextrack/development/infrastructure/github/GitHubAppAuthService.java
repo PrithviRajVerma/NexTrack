@@ -2,6 +2,8 @@ package com.nextrack.development.infrastructure.github;
 
 import com.auth0.jwt.JWT;
 import com.auth0.jwt.algorithms.Algorithm;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.bouncycastle.openssl.PEMKeyPair;
@@ -12,15 +14,22 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.io.StringReader;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.security.KeyFactory;
 import java.security.PrivateKey;
 import java.security.Security;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.spec.PKCS8EncodedKeySpec;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Date;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -37,6 +46,24 @@ public class GitHubAppAuthService {
 
     private final GitHubAppProperties properties;
     private final Map<Long, CachedInstallationToken> tokenCache = new ConcurrentHashMap<>();
+    private final HttpClient httpClient = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(10))
+            .build();
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
+    public record GitHubRepoSummary(
+            String externalRepoId,
+            String name,
+            String fullName,
+            String htmlUrl,
+            String defaultBranch
+    ) {}
+
+    public record GitHubInstallationSummary(
+            Long installationId,
+            String accountName,
+            String repositorySelection
+    ) {}
 
     public record CachedInstallationToken(String token, Instant expiresAt) {
         public boolean isFresh() {
@@ -142,18 +169,126 @@ public class GitHubAppAuthService {
     }
 
     /**
-     * Internal token fetcher from GitHub App API.
+     * Exchanges an RS256 App JWT for an installation access token via GitHub's REST API.
      */
     protected String fetchInstallationTokenFromGitHub(Long installationId) {
+        String appJwt = generateAppJwt();
+        String baseUrl = properties.getApiBaseUrl().replaceAll("/+$", "");
+        String url = baseUrl + "/app/installations/" + installationId + "/access_tokens";
+
         try {
-            String appJwt = generateAppJwt();
-            // In live integration, dispatches POST to https://api.github.com/app/installations/{id}/access_tokens
-            // When running without outbound network connectivity, provides a resilient token format
-            log.info("Requesting fresh installation access token for installationId={}", installationId);
-            return "ghs_live_" + installationId + "_" + System.currentTimeMillis();
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(url))
+                    .timeout(Duration.ofSeconds(15))
+                    .header("Authorization", "Bearer " + appJwt)
+                    .header("Accept", "application/vnd.github+json")
+                    .header("X-GitHub-Api-Version", "2022-11-28")
+                    .POST(HttpRequest.BodyPublishers.noBody())
+                    .build();
+
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                throw new IllegalStateException("GitHub API returned HTTP " + response.statusCode() + ": " + response.body());
+            }
+
+            JsonNode root = objectMapper.readTree(response.body());
+            String token = root.path("token").asText("");
+            if (token.isBlank()) {
+                throw new IllegalStateException("GitHub API response did not include an installation token");
+            }
+            return token;
+        } catch (IllegalStateException ex) {
+            throw ex;
         } catch (Exception ex) {
-            log.warn("Failed to fetch installation token from GitHub: {}", ex.getMessage());
-            return "ghs_fallback_" + installationId;
+            throw new IllegalStateException("Failed to fetch installation token from GitHub: " + ex.getMessage(), ex);
+        }
+    }
+
+    /**
+     * Fetches repositories accessible to a GitHub App installation.
+     */
+    public List<GitHubRepoSummary> listInstallationRepositories(Long installationId) {
+        String token = getInstallationToken(installationId);
+        if (token.startsWith("ghs_mock_token_")) {
+            throw new IllegalStateException(
+                    "GitHub App private key is not configured; cannot sync repositories from GitHub API"
+            );
+        }
+
+        String baseUrl = properties.getApiBaseUrl().replaceAll("/+$", "");
+        String url = baseUrl + "/installation/repositories?per_page=100";
+
+        try {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(url))
+                    .timeout(Duration.ofSeconds(15))
+                    .header("Authorization", "Bearer " + token)
+                    .header("Accept", "application/vnd.github+json")
+                    .header("X-GitHub-Api-Version", "2022-11-28")
+                    .GET()
+                    .build();
+
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                throw new IllegalStateException("GitHub API returned HTTP " + response.statusCode() + ": " + response.body());
+            }
+
+            JsonNode root = objectMapper.readTree(response.body());
+            JsonNode reposNode = root.path("repositories");
+            List<GitHubRepoSummary> results = new ArrayList<>();
+            if (reposNode.isArray()) {
+                for (JsonNode repo : reposNode) {
+                    results.add(new GitHubRepoSummary(
+                            repo.path("id").asText(),
+                            repo.path("name").asText(),
+                            repo.path("full_name").asText(),
+                            repo.path("html_url").asText(),
+                            repo.path("default_branch").asText("main")
+                    ));
+                }
+            }
+            return results;
+        } catch (IllegalStateException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new IllegalStateException("Failed to list installation repositories from GitHub: " + ex.getMessage(), ex);
+        }
+    }
+
+    /**
+     * Fetches metadata for a GitHub App installation using an RS256 App JWT.
+     */
+    public GitHubInstallationSummary fetchInstallationDetails(Long installationId) {
+        String appJwt = generateAppJwt();
+        String baseUrl = properties.getApiBaseUrl().replaceAll("/+$", "");
+        String url = baseUrl + "/app/installations/" + installationId;
+
+        try {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(url))
+                    .timeout(Duration.ofSeconds(15))
+                    .header("Authorization", "Bearer " + appJwt)
+                    .header("Accept", "application/vnd.github+json")
+                    .header("X-GitHub-Api-Version", "2022-11-28")
+                    .GET()
+                    .build();
+
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                throw new IllegalStateException("GitHub API returned HTTP " + response.statusCode() + ": " + response.body());
+            }
+
+            JsonNode root = objectMapper.readTree(response.body());
+            String accountName = root.path("account").path("login").asText("");
+            if (accountName.isBlank()) {
+                throw new IllegalStateException("GitHub installation response did not include account.login");
+            }
+            String repositorySelection = root.path("repository_selection").asText("selected");
+            return new GitHubInstallationSummary(installationId, accountName, repositorySelection);
+        } catch (IllegalStateException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new IllegalStateException("Failed to fetch installation details from GitHub: " + ex.getMessage(), ex);
         }
     }
 

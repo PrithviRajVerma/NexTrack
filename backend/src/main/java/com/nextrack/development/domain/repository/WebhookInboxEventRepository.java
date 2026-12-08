@@ -21,6 +21,8 @@ public interface WebhookInboxEventRepository extends JpaRepository<WebhookInboxE
 
     Optional<WebhookInboxEvent> findByProviderAndDeliveryId(String provider, String deliveryId);
 
+    List<WebhookInboxEvent> findTop20ByOrderByReceivedAtDesc();
+
     @Query(value = """
         SELECT * FROM webhook_inbox_events
         WHERE status = 'PENDING'
