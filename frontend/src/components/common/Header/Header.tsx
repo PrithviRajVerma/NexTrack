@@ -45,6 +45,7 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
   const [isCreateWorkspaceOpen, setIsCreateWorkspaceOpen] = useState(false);
   const [newWsName, setNewWsName] = useState('');
   const [newWsSlug, setNewWsSlug] = useState('');
+  const [isWsSlugManual, setIsWsSlugManual] = useState(false);
   const [isCreatingWs, setIsCreatingWs] = useState(false);
   const [isCreateProjectOpen, setIsCreateProjectOpen] = useState(false);
   const [newPrjName, setNewPrjName] = useState('');
@@ -103,6 +104,7 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
     queryClient.invalidateQueries({ queryKey: ['board'] });
     queryClient.invalidateQueries({ queryKey: ['project-development-overview'] });
     queryClient.invalidateQueries({ queryKey: ['project-members'] });
+    queryClient.invalidateQueries({ queryKey: ['workspace-members'] });
     queryClient.invalidateQueries({ queryKey: ['project-repositories'] });
     queryClient.invalidateQueries({ queryKey: ['github-installations'] });
   };
@@ -136,6 +138,7 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
       setIsCreateWorkspaceOpen(false);
       setNewWsName('');
       setNewWsSlug('');
+      setIsWsSlugManual(false);
       invalidateProjectQueries();
     } finally {
       setIsCreatingWs(false);
@@ -181,6 +184,7 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
   ];
 
   return (
+    <>
     <header className="border-b border-slate-200 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/60 backdrop-blur sticky top-0 z-50 px-6 py-3 flex items-center justify-between">
       <div className="flex items-center gap-4">
         {/* Mobile Menu Toggle Button */}
@@ -375,7 +379,7 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
             }`} 
           />
           <span className="text-slate-600 dark:text-slate-300 font-mono text-[11px]">
-            {isLoading ? 'Checking...' : (health?.status === 'UP' ? 'LIVE' : 'DEMO MODE')}
+            {isLoading ? 'Checking...' : (health?.status === 'UP' ? 'LIVE' : 'OFFLINE')}
           </span>
         </div>
 
@@ -411,11 +415,11 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
             title="User Profile Menu"
           >
             <div className="w-7 h-7 rounded-full bg-indigo-600 text-white font-semibold text-xs flex items-center justify-center shadow-xs">
-              {user?.displayName ? user.displayName.charAt(0).toUpperCase() : 'A'}
+              {user?.displayName ? user.displayName.charAt(0).toUpperCase() : '?'}
             </div>
             <div className="hidden xl:block text-left text-xs">
               <span className="font-medium text-slate-800 dark:text-slate-200 block truncate max-w-[100px]">
-                {user?.displayName || 'Alice Admin'}
+                {user?.displayName || 'Account'}
               </span>
             </div>
             <ChevronDown className="w-3 h-3 text-slate-400 hidden sm:block" />
@@ -425,10 +429,10 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
             <div className="absolute right-0 mt-2 w-56 rounded-xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-800 py-2 z-50 animate-in fade-in zoom-in-95">
               <div className="px-3.5 py-2 border-b border-slate-100 dark:border-slate-800">
                 <div className="font-semibold text-xs text-slate-900 dark:text-white truncate">
-                  {user?.displayName || 'Alice Admin'}
+                  {user?.displayName || 'Account'}
                 </div>
                 <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                  {user?.email || 'admin@nextrack.io'}
+                  {user?.email || ''}
                 </div>
                 <div className="mt-1 inline-block text-[9px] font-mono font-bold bg-brand-500/10 text-brand-600 dark:text-brand-400 px-1.5 py-0.2 rounded">
                   WORKSPACE_ADMIN
@@ -459,10 +463,11 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
           )}
         </div>
       </div>
+    </header>
 
       {/* Create Workspace Modal */}
       {isCreateWorkspaceOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md shadow-2xl p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -491,9 +496,15 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
                   required
                   value={newWsName}
                   onChange={(e) => {
-                    setNewWsName(e.target.value);
-                    if (!newWsSlug || newWsSlug === newWsName.toLowerCase().replace(/[^a-z0-9]+/g, '-')) {
-                      setNewWsSlug(e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, '-'));
+                    const value = e.target.value;
+                    setNewWsName(value);
+                    if (!isWsSlugManual) {
+                      setNewWsSlug(
+                        value
+                          .toLowerCase()
+                          .replace(/[^a-z0-9]+/g, '-')
+                          .replace(/(^-|-$)/g, '')
+                      );
                     }
                   }}
                   placeholder="e.g. Acme Innovations"
@@ -509,7 +520,10 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
                   type="text"
                   required
                   value={newWsSlug}
-                  onChange={(e) => setNewWsSlug(e.target.value)}
+                  onChange={(e) => {
+                    setIsWsSlugManual(e.target.value.length > 0);
+                    setNewWsSlug(e.target.value);
+                  }}
                   placeholder="e.g. acme-innovations"
                   className="w-full font-mono bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-brand-500"
                 />
@@ -685,6 +699,6 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
         isOpen={isNotificationOpen} 
         onClose={() => setIsNotificationOpen(false)} 
       />
-    </header>
+    </>
   );
 };

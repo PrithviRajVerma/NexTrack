@@ -1,22 +1,43 @@
-import React, { useEffect } from 'react';
-import { Outlet } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Outlet, Navigate } from 'react-router-dom';
 import { Header } from '@/components/common/Header';
 import { Sidebar } from '@/components/common/Sidebar';
 import { useTheme } from '../providers/ThemeProvider';
-import { authStore } from '@/store/authStore';
+import { authStore, useAuth } from '@/store/authStore';
 import { projectStore } from '@/store/projectStore';
 
 export const MainLayout: React.FC = () => {
   const { isDark, toggleTheme } = useTheme();
+  const { isAuthenticated } = useAuth();
+  const [authChecked, setAuthChecked] = useState(false);
 
   useEffect(() => {
-    // Ensure authenticated session and load workspace/project directory
+    let active = true;
     const init = async () => {
       await authStore.initAuth();
-      await projectStore.fetchWorkspacesAndProjects();
+      if (!active) return;
+      setAuthChecked(true);
+      if (authStore.getState().isAuthenticated) {
+        await projectStore.fetchWorkspacesAndProjects();
+      }
     };
     init();
+    return () => {
+      active = false;
+    };
   }, []);
+
+  if (!authChecked) {
+    return (
+      <div className={`min-h-screen flex items-center justify-center ${isDark ? 'dark bg-slate-950 text-slate-400' : 'bg-slate-50 text-slate-500'} text-sm`}>
+        Loading...
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/auth/login" replace />;
+  }
 
   return (
     <div className={`min-h-screen flex flex-col ${isDark ? 'dark bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'} transition-colors duration-200`}>

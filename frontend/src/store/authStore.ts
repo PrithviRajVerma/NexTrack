@@ -72,26 +72,20 @@ export const authStore = {
       return;
     }
 
+    globalAuthState = { ...globalAuthState, isLoading: true };
+    notify();
+
     // Exchange HttpOnly refresh_token cookie (covers OAuth2 login and page reload)
     const refreshed = await authStore.refreshSession();
-    if (refreshed) {
-      return;
-    }
-
-    const existingToken = getStoredToken();
-    if (!existingToken) {
-      // Auto-authenticate with local demo user if unauthenticated
-      try {
-        const res = await apiClient.post(ENDPOINTS.AUTH.LOGIN, {
-          email: 'admin@nextrack.io',
-          password: 'Password123!',
-        });
-        if (res.data?.accessToken) {
-          authStore.setAuth(res.data.user, res.data.accessToken);
-        }
-      } catch {
-        // demo login failed, fallback
-      }
+    if (!refreshed) {
+      clearStoredToken();
+      globalAuthState = {
+        user: null,
+        token: null,
+        isAuthenticated: false,
+        isLoading: false,
+      };
+      notify();
     }
   },
   subscribe: (listener: (state: AuthState) => void) => {

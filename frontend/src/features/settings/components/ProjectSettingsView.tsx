@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Users, 
   Key, 
@@ -41,20 +41,6 @@ interface OAuthIdentity {
   createdAt: string;
 }
 
-// User directory mapping for known seeded users
-const SEEDED_USER_MAP: Record<string, { name: string; email: string }> = {
-  '631ddacd-42e6-4d55-82fc-450ed3eb5749': { name: 'Alice Admin', email: 'admin@nextrack.io' },
-  '68ffcacc-9d34-4074-ae93-d4566e180bf7': { name: 'Bob TechLead', email: 'lead@nextrack.io' },
-  '6c707b2d-0e67-4019-b1ec-8c7880f44018': { name: 'Charlie SeniorDev', email: 'dev1@nextrack.io' },
-  'bfc53808-aa76-494e-b221-361de68198dc': { name: 'Diana BackendDev', email: 'dev2@nextrack.io' },
-  '079f028e-ce7b-47c9-969b-79bb97dd6c58': { name: 'Evan FrontendDev', email: 'dev3@nextrack.io' },
-  'e09605bb-da5e-4f42-a201-6dd5360e8916': { name: 'Fiona QAEngineer', email: 'qa1@nextrack.io' },
-  '1361c6f8-1c9d-48d5-8922-b37be536d52e': { name: 'George AutomationQA', email: 'qa2@nextrack.io' },
-  'dfccce74-54c7-484e-9087-b153848ec86e': { name: 'Hannah ProductManager', email: 'pm@nextrack.io' },
-  'a4f79867-dbec-4ce3-8de8-87a14eeb0665': { name: 'Ian UIDesigner', email: 'designer@nextrack.io' },
-  'a8d64471-a0a6-41f7-9141-89b14877d30c': { name: 'Julia Stakeholder', email: 'viewer@nextrack.io' },
-};
-
 export const ProjectSettingsView: React.FC = () => {
   const { currentWorkspace, currentProject } = useProject();
   const queryClient = useQueryClient();
@@ -62,17 +48,21 @@ export const ProjectSettingsView: React.FC = () => {
   // Form states
   const [projectName, setProjectName] = useState(currentProject.name);
   const [projectKey, setProjectKey] = useState(currentProject.projectKey);
-  const [projectDesc, setProjectDesc] = useState(
-    'Core backend modular monolith services, raw byte webhook inbox worker, and GitHub App integration layer.'
-  );
+  const [projectDesc, setProjectDesc] = useState(currentProject.description || '');
   const [isSaved, setIsSaved] = useState(false);
+
+  useEffect(() => {
+    setProjectName(currentProject.name);
+    setProjectKey(currentProject.projectKey);
+    setProjectDesc(currentProject.description || '');
+  }, [currentProject.id, currentProject.name, currentProject.projectKey, currentProject.description]);
 
   // Scope toggle: Project vs Workspace Members
   const [memberScope, setMemberScope] = useState<'PROJECT' | 'WORKSPACE'>('PROJECT');
 
   // Invite modal state
   const [isInviteOpen, setIsInviteOpen] = useState(false);
-  const [selectedUserId, setSelectedUserId] = useState(Object.keys(SEEDED_USER_MAP)[0]);
+  const [selectedUserId, setSelectedUserId] = useState('');
   const [customUserId, setCustomUserId] = useState('');
   const [inviteRole, setInviteRole] = useState<string>('CONTRIBUTOR');
   const [isInviting, setIsInviting] = useState(false);
@@ -84,29 +74,17 @@ export const ProjectSettingsView: React.FC = () => {
   // Query Project members
   const { data: projectMembers = [], isLoading: isLoadingProjectMembers, refetch: refetchProjectMembers } = useQuery<TeamMember[]>({
     queryKey: ['project-members', currentProject.id],
+    enabled: Boolean(currentProject.id),
     queryFn: async () => {
       try {
         const res = await apiClient.get<TeamMember[]>(`/projects/${currentProject.id}/members`);
-        return res.data.map((m) => {
-          const userMeta = SEEDED_USER_MAP[m.userId] || {
-            name: `Team Member (${m.userId.substring(0, 8)})`,
-            email: `user-${m.userId.substring(0, 6)}@nextrack.io`,
-          };
-          return {
-            ...m,
-            userDisplayName: userMeta.name,
-            userEmail: userMeta.email,
-          };
-        });
-      } catch {
-        return Object.entries(SEEDED_USER_MAP).slice(0, 6).map(([id, info], idx) => ({
-          projectId: currentProject.id,
-          userId: id,
-          role: idx === 0 ? 'PROJECT_ADMIN' : 'CONTRIBUTOR',
-          joinedAt: new Date(Date.now() - 86400000 * (10 - idx)).toISOString(),
-          userDisplayName: info.name,
-          userEmail: info.email,
+        return res.data.map((m) => ({
+          ...m,
+          userDisplayName: m.userDisplayName || `Member (${m.userId.substring(0, 8)})`,
+          userEmail: m.userEmail || '',
         }));
+      } catch {
+        return [];
       }
     },
   });
@@ -114,29 +92,17 @@ export const ProjectSettingsView: React.FC = () => {
   // Query Workspace members
   const { data: workspaceMembers = [], isLoading: isLoadingWorkspaceMembers, refetch: refetchWorkspaceMembers } = useQuery<TeamMember[]>({
     queryKey: ['workspace-members', currentWorkspace.id],
+    enabled: Boolean(currentWorkspace.id),
     queryFn: async () => {
       try {
         const res = await apiClient.get<TeamMember[]>(`/workspaces/${currentWorkspace.id}/members`);
-        return res.data.map((m) => {
-          const userMeta = SEEDED_USER_MAP[m.userId] || {
-            name: `Workspace Member (${m.userId.substring(0, 8)})`,
-            email: `user-${m.userId.substring(0, 6)}@nextrack.io`,
-          };
-          return {
-            ...m,
-            userDisplayName: userMeta.name,
-            userEmail: userMeta.email,
-          };
-        });
-      } catch {
-        return Object.entries(SEEDED_USER_MAP).map(([id, info], idx) => ({
-          workspaceId: currentWorkspace.id,
-          userId: id,
-          role: idx === 0 ? 'WORKSPACE_ADMIN' : 'MEMBER',
-          joinedAt: new Date(Date.now() - 86400000 * (12 - idx)).toISOString(),
-          userDisplayName: info.name,
-          userEmail: info.email,
+        return res.data.map((m) => ({
+          ...m,
+          userDisplayName: m.userDisplayName || `Member (${m.userId.substring(0, 8)})`,
+          userEmail: m.userEmail || '',
         }));
+      } catch {
+        return [];
       }
     },
   });
@@ -149,15 +115,7 @@ export const ProjectSettingsView: React.FC = () => {
         const res = await apiClient.get<OAuthIdentity[]>('/auth/oauth2/identities');
         return res.data;
       } catch {
-        return [
-          {
-            id: 'ident-1',
-            provider: 'GITHUB',
-            providerUserId: '109922',
-            providerEmail: 'admin@nextrack.io',
-            createdAt: new Date(Date.now() - 86400000 * 30).toISOString(),
-          },
-        ];
+        return [];
       }
     },
   });
@@ -544,9 +502,10 @@ export const ProjectSettingsView: React.FC = () => {
               }}
               className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-brand-500"
             >
-              {Object.entries(SEEDED_USER_MAP).map(([id, info]) => (
-                <option key={id} value={id}>
-                  {info.name} ({info.email})
+              <option value="">Select a workspace member...</option>
+              {workspaceMembers.map((m) => (
+                <option key={m.userId} value={m.userId}>
+                  {m.userDisplayName || m.userId} {m.userEmail ? `(${m.userEmail})` : ''}
                 </option>
               ))}
             </select>
