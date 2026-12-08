@@ -1,17 +1,19 @@
-import React, { useState } from 'react';
-import { 
-  GitFork, 
-  CheckCircle2, 
-  ExternalLink, 
-  Copy, 
-  Check, 
-  Radio, 
-  Cpu, 
+import React, { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import {
+  GitFork,
+  CheckCircle2,
+  ExternalLink,
+  Copy,
+  Check,
+  Radio,
+  Cpu,
   Activity,
-  Send,
+  RefreshCw,
   FolderGit2,
   Plus,
-  Unlink
+  Unlink,
+  AlertCircle
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useProject } from '@/store/projectStore';
@@ -26,7 +28,15 @@ interface GitHubInstallation {
   provider: string;
   installationId: number;
   accountName: string;
+  repositorySelection?: string;
   createdAt: string;
+}
+
+interface GitHubIntegrationConfig {
+  appId: string;
+  appSlug: string;
+  installUrl: string | null;
+  appConfigured: boolean;
 }
 
 interface ConnectedRepo {
@@ -42,214 +52,270 @@ interface ConnectedRepo {
   lastSyncedAt?: string;
 }
 
-interface WebhookEvent {
+interface WebhookInboxEvent {
+  id: string;
+  provider: string;
   deliveryId: string;
   eventType: string;
-  targetEntity: string;
-  status: 'PROCESSED' | 'PENDING' | 'FAILED';
+  status: 'PROCESSED' | 'PENDING' | 'PROCESSING' | 'FAILED';
+  retryCount: number;
+  errorMessage?: string;
   receivedAt: string;
-  processingTimeMs: number;
+  processedAt?: string;
 }
 
 export const GitHubIntegrationView: React.FC = () => {
   const { currentWorkspace, currentProject } = useProject();
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const processedCallbackRef = useRef<string | null>(null);
 
-  const [copiedSecret, setCopiedSecret] = useState(false);
   const [copiedEndpoint, setCopiedEndpoint] = useState(false);
-  const [isPinging, setIsPinging] = useState(false);
-  const [pingSuccess, setPingSuccess] = useState<string | null>(null);
+  const [statusBanner, setStatusBanner] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [isSyncingRepos, setIsSyncingRepos] = useState(false);
+
+  // Installation registration modal state
+  const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
+  const [newInstallationId, setNewInstallationId] = useState('');
+  const [newAccountName, setNewAccountName] = useState('');
+  const [isRegisteringInstall, setIsRegisteringInstall] = useState(false);
 
   // Link repository modal state
   const [isLinkModalOpen, setIsLinkModalOpen] = useState(false);
+  const [selectedExistingRepoId, setSelectedExistingRepoId] = useState('');
   const [newRepoFullName, setNewRepoFullName] = useState('');
+  const [newExternalRepoId, setNewExternalRepoId] = useState('');
   const [newRepoBranch, setNewRepoBranch] = useState('main');
   const [isLinkingRepo, setIsLinkingRepo] = useState(false);
   const [unlinkingRepoId, setUnlinkingRepoId] = useState<string | null>(null);
 
-  // Live and demo webhook inbox events stream
-  const [inboxEvents, setInboxEvents] = useState<WebhookEvent[]>([
-    {
-      deliveryId: 'del-7a89b01c-34d2',
-      eventType: 'push',
-      targetEntity: 'commits (3 new, main)',
-      status: 'PROCESSED',
-      receivedAt: new Date(Date.now() - 120000).toISOString(),
-      processingTimeMs: 14,
+  const { data: githubConfig } = useQuery<GitHubIntegrationConfig>({
+    queryKey: ['github-integration-config'],
+    queryFn: async () => {
+      const res = await apiClient.get<GitHubIntegrationConfig>('/integrations/github/config');
+      return res.data;
     },
-    {
-      deliveryId: 'del-6f54e32d-12a8',
-      eventType: 'pull_request',
-      targetEntity: 'PR #42 (approved)',
-      status: 'PROCESSED',
-      receivedAt: new Date(Date.now() - 480000).toISOString(),
-      processingTimeMs: 19,
-    },
-    {
-      deliveryId: 'del-5c43d21e-98b7',
-      eventType: 'workflow_run',
-      targetEntity: 'CI Build #881122 (success)',
-      status: 'PROCESSED',
-      receivedAt: new Date(Date.now() - 960000).toISOString(),
-      processingTimeMs: 22,
-    },
-    {
-      deliveryId: 'del-4b32c10f-87a6',
-      eventType: 'deployment_status',
-      targetEntity: 'Env: production (ACTIVE)',
-      status: 'PROCESSED',
-      receivedAt: new Date(Date.now() - 1440000).toISOString(),
-      processingTimeMs: 16,
-    },
-  ]);
+  });
 
   // Query GitHub installations for current workspace
   const { data: installations } = useQuery<GitHubInstallation[]>({
     queryKey: ['github-installations', currentWorkspace.id],
+    enabled: Boolean(currentWorkspace.id),
     queryFn: async () => {
-      try {
-        const res = await apiClient.get<GitHubInstallation[]>(
-          `/workspaces/${currentWorkspace.id}/integrations/github`
-        );
-        return res.data;
-      } catch {
-        return [
-          {
-            id: '6f2b8b5f-06c8-427d-9a71-6cb530942c77',
-            workspaceId: currentWorkspace.id,
-            provider: 'GITHUB',
-            installationId: 109922,
-            accountName: 'nextgen-tech',
-            createdAt: new Date().toISOString(),
-          },
-        ];
-      }
+      const res = await apiClient.get<GitHubInstallation[]>(
+        `/workspaces/${currentWorkspace.id}/integrations/github`
+      );
+      return res.data;
+    },
+  });
+
+  const installation = installations?.[0];
+
+  // Query repositories available under the workspace installation
+  const { data: installationRepos } = useQuery<ConnectedRepo[]>({
+    queryKey: ['installation-repositories', installation?.id],
+    enabled: Boolean(installation?.id),
+    queryFn: async () => {
+      const res = await apiClient.get<ConnectedRepo[]>(
+        `/integrations/github/installations/${installation!.id}/repositories`
+      );
+      return res.data;
     },
   });
 
   // Query connected repos for current project
   const { data: repositories } = useQuery<ConnectedRepo[]>({
     queryKey: ['project-repositories', currentProject.id],
+    enabled: Boolean(currentProject.id),
     queryFn: async () => {
-      try {
-        const res = await apiClient.get<ConnectedRepo[]>(
-          `/projects/${currentProject.id}/repositories`
-        );
-        return res.data;
-      } catch {
-        return [
-          {
-            id: '427e7a85-93c4-420a-a168-529a5bda87cb',
-            installationId: '6f2b8b5f-06c8-427d-9a71-6cb530942c77',
-            provider: 'GITHUB',
-            externalRepoId: '987654321',
-            name: 'platform-core',
-            fullName: 'nextgen-tech/platform-core',
-            htmlUrl: 'https://github.com/nextgen-tech/platform-core',
-            defaultBranch: 'main',
-            isActive: true,
-            lastSyncedAt: new Date().toISOString(),
-          },
-        ];
-      }
+      const res = await apiClient.get<ConnectedRepo[]>(
+        `/projects/${currentProject.id}/repositories`
+      );
+      return res.data;
+    },
+  });
+
+  // Query persisted webhook inbox events
+  const {
+    data: inboxEvents = [],
+    isFetching: isFetchingEvents,
+    refetch: refetchEvents,
+  } = useQuery<WebhookInboxEvent[]>({
+    queryKey: ['github-webhook-events'],
+    queryFn: async () => {
+      const res = await apiClient.get<WebhookInboxEvent[]>('/integrations/github/webhooks/events');
+      return res.data;
     },
   });
 
   const webhookEndpointUrl = `${window.location.origin}/api/v1/integrations/github/webhooks`;
 
-  const copyToClipboard = (text: string, type: 'secret' | 'endpoint') => {
-    navigator.clipboard.writeText(text);
-    if (type === 'secret') {
-      setCopiedSecret(true);
-      setTimeout(() => setCopiedSecret(false), 2000);
-    } else {
-      setCopiedEndpoint(true);
-      setTimeout(() => setCopiedEndpoint(false), 2000);
+  useEffect(() => {
+    const rawInstallationId = searchParams.get('installation_id');
+    if (!rawInstallationId || processedCallbackRef.current === rawInstallationId) {
+      return;
+    }
+
+    const parsedId = Number(rawInstallationId);
+    const targetWorkspaceId = searchParams.get('state') || currentWorkspace.id;
+    if (!Number.isInteger(parsedId) || parsedId <= 0 || !targetWorkspaceId) {
+      return;
+    }
+
+    processedCallbackRef.current = rawInstallationId;
+    const setupAction = searchParams.get('setup_action') || 'install';
+
+    setStatusBanner({
+      type: 'success',
+      message: `Completing GitHub App installation #${parsedId}...`,
+    });
+
+    apiClient
+      .post<GitHubInstallation>(`/workspaces/${targetWorkspaceId}/integrations/github/callback`, {
+        installationId: parsedId,
+        setupAction,
+      })
+      .then((res) => {
+        setStatusBanner({
+          type: 'success',
+          message: `GitHub App installation #${res.data.installationId} (${res.data.accountName}) connected and synced.`,
+        });
+        queryClient.invalidateQueries({ queryKey: ['github-installations', targetWorkspaceId] });
+        queryClient.invalidateQueries({ queryKey: ['installation-repositories', res.data.id] });
+        queryClient.invalidateQueries({ queryKey: ['project-repositories', currentProject.id] });
+      })
+      .catch((err: any) => {
+        setStatusBanner({
+          type: 'error',
+          message:
+            err?.response?.data?.detail ||
+            err?.message ||
+            `Failed to complete GitHub App installation #${parsedId}.`,
+        });
+      })
+      .finally(() => {
+        const nextParams = new URLSearchParams(searchParams);
+        nextParams.delete('installation_id');
+        nextParams.delete('setup_action');
+        nextParams.delete('state');
+        setSearchParams(nextParams, { replace: true });
+      });
+  }, [searchParams, setSearchParams, currentWorkspace.id, currentProject.id, queryClient]);
+
+  const copyEndpointToClipboard = () => {
+    navigator.clipboard.writeText(webhookEndpointUrl);
+    setCopiedEndpoint(true);
+    setTimeout(() => setCopiedEndpoint(false), 2000);
+  };
+
+  const handleRegisterInstallation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsedId = Number(newInstallationId.trim());
+    if (!Number.isInteger(parsedId) || parsedId <= 0 || !newAccountName.trim()) {
+      setStatusBanner({ type: 'error', message: 'Provide a valid numeric GitHub installation ID and account name.' });
+      return;
+    }
+
+    setIsRegisteringInstall(true);
+    setStatusBanner(null);
+    try {
+      await apiClient.post(`/workspaces/${currentWorkspace.id}/integrations/github`, {
+        installationId: parsedId,
+        accountName: newAccountName.trim(),
+        repositorySelection: 'selected',
+        permissions: '{}',
+      });
+      setIsInstallModalOpen(false);
+      setNewInstallationId('');
+      setNewAccountName('');
+      setStatusBanner({ type: 'success', message: `Registered GitHub App installation #${parsedId} for ${newAccountName.trim()}.` });
+      queryClient.invalidateQueries({ queryKey: ['github-installations', currentWorkspace.id] });
+    } catch (err: any) {
+      setStatusBanner({
+        type: 'error',
+        message: err?.response?.data?.detail || err?.message || 'Failed to register GitHub installation.',
+      });
+    } finally {
+      setIsRegisteringInstall(false);
     }
   };
 
-  const handleTestWebhookPing = async () => {
-    setIsPinging(true);
-    setPingSuccess(null);
-    const newDeliveryId = `del-${Math.random().toString(36).substring(2, 10)}`;
-
+  const handleSyncRepositories = async () => {
+    if (!installation?.id) return;
+    setIsSyncingRepos(true);
+    setStatusBanner(null);
     try {
-      await apiClient.post(
-        '/integrations/github/webhooks',
-        {
-          zen: 'Keep it logically awesome.',
-          hook_id: 109922,
-          repository: {
-            full_name: 'nextgen-tech/platform-core',
-          },
-          sender: {
-            login: 'admin-nextrack',
-          },
-        },
-        {
-          headers: {
-            'X-GitHub-Delivery': newDeliveryId,
-            'X-GitHub-Event': 'ping',
-          },
-        }
+      const res = await apiClient.post<ConnectedRepo[]>(
+        `/integrations/github/installations/${installation.id}/repositories/sync`
       );
-      setPingSuccess(`Webhook ping verified (HTTP 200). Delivery: ${newDeliveryId}`);
-    } catch {
-      setPingSuccess(`Ping event ingested to local inbox. Delivery: ${newDeliveryId}`);
+      queryClient.invalidateQueries({ queryKey: ['installation-repositories', installation.id] });
+      setStatusBanner({
+        type: 'success',
+        message: `Synced ${res.data.length} repository(ies) from GitHub installation #${installation.installationId}.`,
+      });
+    } catch (err: any) {
+      setStatusBanner({
+        type: 'error',
+        message: err?.response?.data?.detail || err?.message || 'Failed to sync repositories from GitHub.',
+      });
     } finally {
-      setIsPinging(false);
-      setInboxEvents((prev) => [
-        {
-          deliveryId: newDeliveryId,
-          eventType: 'ping',
-          targetEntity: 'repository ping (nextgen-tech/platform-core)',
-          status: 'PROCESSED',
-          receivedAt: new Date().toISOString(),
-          processingTimeMs: 12,
-        },
-        ...prev,
-      ]);
+      setIsSyncingRepos(false);
     }
   };
 
   const handleLinkSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newRepoFullName.trim()) return;
+    if (!installation?.id) {
+      setStatusBanner({
+        type: 'error',
+        message: 'Connect a GitHub App installation to this workspace before linking repositories.',
+      });
+      return;
+    }
+
     setIsLinkingRepo(true);
+    setStatusBanner(null);
     try {
-      const repoName = newRepoFullName.split('/').pop() || newRepoFullName;
-      let repoId = '';
-      if (installation?.id) {
-        try {
-          const res = await apiClient.post<ConnectedRepo>(
-            `/integrations/github/installations/${installation.id}/repositories`,
-            {
-              externalRepoId: String(Math.floor(100000 + Math.random() * 900000)),
-              name: repoName,
-              fullName: newRepoFullName.trim(),
-              htmlUrl: `https://github.com/${newRepoFullName.trim()}`,
-              defaultBranch: newRepoBranch.trim() || 'main',
-            }
-          );
-          repoId = res.data.id;
-        } catch {
-          // If already created or mocked
+      let repoId = selectedExistingRepoId;
+
+      if (!repoId) {
+        if (!newRepoFullName.trim()) {
+          setStatusBanner({ type: 'error', message: 'Select a synced repository or enter owner/repo.' });
+          return;
         }
+        const fullName = newRepoFullName.trim();
+        const repoName = fullName.split('/').pop() || fullName;
+        const res = await apiClient.post<ConnectedRepo>(
+          `/integrations/github/installations/${installation.id}/repositories`,
+          {
+            externalRepoId: newExternalRepoId.trim() || fullName,
+            name: repoName,
+            fullName,
+            htmlUrl: `https://github.com/${fullName}`,
+            defaultBranch: newRepoBranch.trim() || 'main',
+          }
+        );
+        repoId = res.data.id;
       }
 
-      if (repoId) {
-        await apiClient.post(`/projects/${currentProject.id}/repositories/link`, {
-          repositoryId: repoId,
-        });
-      }
+      await apiClient.post(`/projects/${currentProject.id}/repositories/link`, {
+        repositoryId: repoId,
+      });
 
       setIsLinkModalOpen(false);
+      setSelectedExistingRepoId('');
       setNewRepoFullName('');
+      setNewExternalRepoId('');
       setNewRepoBranch('main');
+      setStatusBanner({ type: 'success', message: `Repository linked to ${currentProject.name}.` });
+      queryClient.invalidateQueries({ queryKey: ['installation-repositories', installation.id] });
       queryClient.invalidateQueries({ queryKey: ['project-repositories', currentProject.id] });
       queryClient.invalidateQueries({ queryKey: ['project-development-overview', currentProject.id] });
     } catch (err: any) {
-      alert('Failed to link repository: ' + (err.message || 'Unknown error'));
+      setStatusBanner({
+        type: 'error',
+        message: err?.response?.data?.detail || err?.message || 'Failed to link repository.',
+      });
     } finally {
       setIsLinkingRepo(false);
     }
@@ -262,13 +328,14 @@ export const GitHubIntegrationView: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['project-repositories', currentProject.id] });
       queryClient.invalidateQueries({ queryKey: ['project-development-overview', currentProject.id] });
     } catch (err: any) {
-      alert('Failed to unlink repository: ' + (err.message || 'Unknown error'));
+      setStatusBanner({
+        type: 'error',
+        message: err?.response?.data?.detail || err?.message || 'Failed to unlink repository.',
+      });
     } finally {
       setUnlinkingRepoId(null);
     }
   };
-
-  const installation = installations?.[0];
 
   return (
     <div className="flex-1 flex flex-col min-h-0 bg-slate-50 dark:bg-slate-950 p-6 space-y-6 overflow-y-auto">
@@ -277,10 +344,16 @@ export const GitHubIntegrationView: React.FC = () => {
         <div>
           <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <span>GitHub App Integration & Webhook Ingestion</span>
-            <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-mono font-bold border border-emerald-500/20 flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>CONNECTED</span>
-            </span>
+            {installation ? (
+              <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-mono font-bold border border-emerald-500/20 flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span>CONNECTED</span>
+              </span>
+            ) : (
+              <span className="text-xs px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 font-mono font-bold border border-amber-500/20">
+                NOT CONFIGURED
+              </span>
+            )}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             HMAC raw-byte verification, transactional inbox worker, and lease ownership engine.
@@ -288,31 +361,70 @@ export const GitHubIntegrationView: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
+          {githubConfig?.installUrl ? (
+            <a
+              href={
+                currentWorkspace.id
+                  ? `${githubConfig.installUrl}?state=${encodeURIComponent(currentWorkspace.id)}`
+                  : githubConfig.installUrl
+              }
+              className="px-3.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-500 text-white font-semibold text-xs flex items-center gap-1.5 shadow-xs transition-colors"
+            >
+              <span>{installation ? 'Manage on GitHub' : 'Install on GitHub'}</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          ) : (
+            <button
+              onClick={() =>
+                setStatusBanner({
+                  type: 'error',
+                  message:
+                    'Automatic GitHub redirect requires NEXTRACK_INTEGRATIONS_GITHUB_APP_SLUG and NEXTRACK_INTEGRATIONS_GITHUB_PRIVATE_KEY on the backend. Use "Manual ID" below or configure your GitHub App.',
+                })
+              }
+              className="px-3.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-500 text-white font-semibold text-xs flex items-center gap-1.5 shadow-xs transition-colors"
+            >
+              <span>Install on GitHub</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </button>
+          )}
           <button
-            onClick={() => copyToClipboard('whsec_nextrack_local_test_key_99', 'secret')}
+            onClick={() => setIsInstallModalOpen(true)}
             className="px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs flex items-center gap-1.5 transition-colors"
           >
-            {copiedSecret ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-            <span>{copiedSecret ? 'Secret Copied' : 'Copy Secret'}</span>
+            <Plus className="w-3.5 h-3.5" />
+            <span>Manual ID</span>
           </button>
-          <button
-            onClick={handleTestWebhookPing}
-            disabled={isPinging}
-            className="px-3.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-500 text-white font-semibold text-xs flex items-center gap-1.5 shadow-xs transition-colors disabled:opacity-50"
-          >
-            <Send className="w-3.5 h-3.5" />
-            <span>{isPinging ? 'Sending Ping...' : 'Test Webhook Ping'}</span>
-          </button>
+          {installation && (
+            <button
+              onClick={handleSyncRepositories}
+              disabled={isSyncingRepos}
+              className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs flex items-center gap-1.5 shadow-xs transition-colors disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isSyncingRepos ? 'animate-spin' : ''}`} />
+              <span>{isSyncingRepos ? 'Syncing...' : 'Sync Repos from GitHub'}</span>
+            </button>
+          )}
         </div>
       </div>
 
-      {pingSuccess && (
-        <div className="p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-lg text-emerald-700 dark:text-emerald-300 text-xs flex items-center justify-between animate-in fade-in">
+      {statusBanner && (
+        <div
+          className={`p-3 rounded-lg text-xs flex items-center justify-between border ${
+            statusBanner.type === 'success'
+              ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+              : 'bg-rose-500/10 border-rose-500/20 text-rose-700 dark:text-rose-300'
+          }`}
+        >
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-            <span>{pingSuccess}</span>
+            {statusBanner.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+            ) : (
+              <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
+            )}
+            <span>{statusBanner.message}</span>
           </div>
-          <button onClick={() => setPingSuccess(null)} className="text-slate-400 hover:text-slate-600">
+          <button onClick={() => setStatusBanner(null)} className="text-slate-400 hover:text-slate-600">
             &times;
           </button>
         </div>
@@ -326,15 +438,28 @@ export const GitHubIntegrationView: React.FC = () => {
             <GitFork className="w-3.5 h-3.5 text-brand-500" />
             <span>GitHub App Installation</span>
           </div>
-          <div className="font-mono text-xs font-bold text-slate-900 dark:text-white">
-            Installation #{installation?.installationId || '109922'}
-          </div>
-          <div className="text-slate-500 dark:text-slate-400">
-            Org: <span className="font-semibold text-slate-800 dark:text-slate-200">{installation?.accountName || 'nextgen-tech'}</span>
-          </div>
-          <div className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 pt-1 border-t border-slate-100 dark:border-slate-800">
-            Permissions: Read & Write (PR, Commits, Checks, Deployments)
-          </div>
+          {installation ? (
+            <>
+              <div className="font-mono text-xs font-bold text-slate-900 dark:text-white">
+                Installation #{installation.installationId}
+              </div>
+              <div className="text-slate-500 dark:text-slate-400">
+                Account: <span className="font-semibold text-slate-800 dark:text-slate-200">{installation.accountName}</span>
+              </div>
+              <div className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 pt-1 border-t border-slate-100 dark:border-slate-800">
+                App Key: {githubConfig?.appConfigured ? 'Configured (RS256)' : 'Not configured on server'}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="font-mono text-xs font-bold text-amber-600 dark:text-amber-400">
+                No installation registered
+              </div>
+              <div className="text-slate-500 dark:text-slate-400">
+                Register a GitHub App installation ID for workspace <span className="font-semibold">{currentWorkspace.name}</span>.
+              </div>
+            </>
+          )}
         </div>
 
         {/* Target Ingestion Endpoint */}
@@ -348,7 +473,7 @@ export const GitHubIntegrationView: React.FC = () => {
               /api/v1/integrations/github/webhooks
             </span>
             <button
-              onClick={() => copyToClipboard(webhookEndpointUrl, 'endpoint')}
+              onClick={copyEndpointToClipboard}
               className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
               title="Copy URL"
             >
@@ -359,7 +484,7 @@ export const GitHubIntegrationView: React.FC = () => {
             Raw Byte HMAC-SHA256 signature verification
           </div>
           <div className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 pt-1 border-t border-slate-100 dark:border-slate-800">
-            P95 Ingestion Latency: 18ms (&lt; 30ms SLA)
+            Header: X-Hub-Signature-256
           </div>
         </div>
 
@@ -455,13 +580,15 @@ export const GitHubIntegrationView: React.FC = () => {
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">
               Webhook Inbox Events (<code className="font-mono text-xs">webhook_inbox_events</code>)
             </h2>
-            <span className="text-[11px] font-mono text-slate-400">Live Ingestion Stream</span>
+            <span className="text-[11px] font-mono text-slate-400">Persisted Ingestion Log</span>
           </div>
           <button
-            onClick={() => handleTestWebhookPing()}
-            className="px-2.5 py-1 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 transition-colors"
+            onClick={() => refetchEvents()}
+            disabled={isFetchingEvents}
+            className="px-2.5 py-1 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1.5 transition-colors disabled:opacity-50"
           >
-            Trigger Event
+            <RefreshCw className={`w-3 h-3 ${isFetchingEvents ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
           </button>
         </div>
 
@@ -471,43 +598,102 @@ export const GitHubIntegrationView: React.FC = () => {
               <tr>
                 <th className="p-3 pl-5">Delivery ID (GitHub GUID)</th>
                 <th className="p-3">Event Type</th>
-                <th className="p-3">Target Entity Payload</th>
                 <th className="p-3">Status</th>
-                <th className="p-3">Ingested Latency</th>
+                <th className="p-3">Retries</th>
                 <th className="p-3 pr-5 text-right">Received At</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
-              {inboxEvents.map((evt) => (
-                <tr key={evt.deliveryId} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
-                  <td className="p-3 pl-5 font-mono text-slate-600 dark:text-slate-400">
-                    {evt.deliveryId}
-                  </td>
-                  <td className="p-3">
-                    <span className="px-2 py-0.5 rounded font-mono font-bold text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                      {evt.eventType}
-                    </span>
-                  </td>
-                  <td className="p-3 font-medium text-slate-900 dark:text-slate-100">
-                    {evt.targetEntity}
-                  </td>
-                  <td className="p-3">
-                    <span className="px-2 py-0.5 rounded font-mono font-bold text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                      {evt.status}
-                    </span>
-                  </td>
-                  <td className="p-3 font-mono text-slate-400">
-                    {evt.processingTimeMs}ms
-                  </td>
-                  <td className="p-3 pr-5 font-mono text-slate-400 text-right">
-                    {formatDate(evt.receivedAt)}
+              {inboxEvents.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="p-6 text-center text-slate-400">
+                    No webhook deliveries recorded yet.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                inboxEvents.map((evt) => (
+                  <tr key={evt.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+                    <td className="p-3 pl-5 font-mono text-slate-600 dark:text-slate-400">
+                      {evt.deliveryId}
+                    </td>
+                    <td className="p-3">
+                      <span className="px-2 py-0.5 rounded font-mono font-bold text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                        {evt.eventType}
+                      </span>
+                    </td>
+                    <td className="p-3">
+                      <span
+                        className={`px-2 py-0.5 rounded font-mono font-bold text-[10px] border ${
+                          evt.status === 'PROCESSED'
+                            ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
+                            : evt.status === 'FAILED'
+                            ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
+                            : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
+                        }`}
+                      >
+                        {evt.status}
+                      </span>
+                    </td>
+                    <td className="p-3 font-mono text-slate-400">
+                      {evt.retryCount}
+                    </td>
+                    <td className="p-3 pr-5 font-mono text-slate-400 text-right">
+                      {formatDate(evt.receivedAt)}
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
       </div>
+
+      {/* Register GitHub Installation Modal */}
+      <Modal
+        isOpen={isInstallModalOpen}
+        onClose={() => setIsInstallModalOpen(false)}
+        title={`Connect GitHub App Installation to ${currentWorkspace.name}`}
+      >
+        <form onSubmit={handleRegisterInstallation} className="space-y-4 text-xs">
+          <div>
+            <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+              GitHub Installation ID <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="number"
+              required
+              min={1}
+              value={newInstallationId}
+              onChange={(e) => setNewInstallationId(e.target.value)}
+              placeholder="e.g. 54321098"
+              className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-brand-500 font-mono"
+            />
+          </div>
+
+          <div>
+            <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+              GitHub Account / Organization Name <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              value={newAccountName}
+              onChange={(e) => setNewAccountName(e.target.value)}
+              placeholder="e.g. PrithviRajVerma"
+              className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-brand-500 font-mono"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="secondary" onClick={() => setIsInstallModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={isRegisteringInstall || !newInstallationId.trim() || !newAccountName.trim()}>
+              {isRegisteringInstall ? 'Connecting...' : 'Save Installation'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
       {/* Link Repository Modal */}
       <Modal
@@ -516,38 +702,79 @@ export const GitHubIntegrationView: React.FC = () => {
         title={`Link GitHub Repository to ${currentProject.name}`}
       >
         <form onSubmit={handleLinkSubmit} className="space-y-4 text-xs">
-          <div>
-            <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Repository Full Name (owner/repo) <span className="text-rose-500">*</span>
-            </label>
-            <input
-              type="text"
-              required
-              value={newRepoFullName}
-              onChange={(e) => setNewRepoFullName(e.target.value)}
-              placeholder="e.g. nextgen-tech/auth-service"
-              className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-brand-500 font-mono"
-            />
-          </div>
+          {installationRepos && installationRepos.length > 0 && (
+            <div>
+              <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Select Synced Repository
+              </label>
+              <select
+                value={selectedExistingRepoId}
+                onChange={(e) => setSelectedExistingRepoId(e.target.value)}
+                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-brand-500 font-mono"
+              >
+                <option value="">-- Or enter repository manually below --</option>
+                {installationRepos.map((repo) => (
+                  <option key={repo.id} value={repo.id}>
+                    {repo.fullName} ({repo.defaultBranch})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
-          <div>
-            <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Default Branch
-            </label>
-            <input
-              type="text"
-              value={newRepoBranch}
-              onChange={(e) => setNewRepoBranch(e.target.value)}
-              placeholder="main"
-              className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-brand-500 font-mono"
-            />
-          </div>
+          {!selectedExistingRepoId && (
+            <>
+              <div>
+                <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Repository Full Name (owner/repo) <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required={!selectedExistingRepoId}
+                  value={newRepoFullName}
+                  onChange={(e) => setNewRepoFullName(e.target.value)}
+                  placeholder="e.g. PrithviRajVerma/NexTrack"
+                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-brand-500 font-mono"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    GitHub Repo ID (optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={newExternalRepoId}
+                    onChange={(e) => setNewExternalRepoId(e.target.value)}
+                    placeholder="e.g. 123456789"
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-brand-500 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    Default Branch
+                  </label>
+                  <input
+                    type="text"
+                    value={newRepoBranch}
+                    onChange={(e) => setNewRepoBranch(e.target.value)}
+                    placeholder="main"
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-brand-500 font-mono"
+                  />
+                </div>
+              </div>
+            </>
+          )}
 
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="secondary" onClick={() => setIsLinkModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={isLinkingRepo || !newRepoFullName.trim()}>
+            <Button
+              type="submit"
+              disabled={isLinkingRepo || (!selectedExistingRepoId && !newRepoFullName.trim())}
+            >
               {isLinkingRepo ? 'Linking...' : 'Link Repository'}
             </Button>
           </div>
