@@ -5,6 +5,7 @@ import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -15,7 +16,8 @@ import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 
 @Component
-public class LocalStorageAdapter {
+@ConditionalOnProperty(name = "nextrack.attachments.storage-type", havingValue = "local", matchIfMissing = true)
+public class LocalStorageAdapter implements StorageAdapter {
 
     private static final Logger log = LoggerFactory.getLogger(LocalStorageAdapter.class);
 
@@ -37,6 +39,7 @@ public class LocalStorageAdapter {
         }
     }
 
+    @Override
     public void store(String storageKey, InputStream inputStream, long expectedSize) {
         Path targetPath = resolveSecurePath(storageKey);
         try {
@@ -52,6 +55,7 @@ public class LocalStorageAdapter {
         }
     }
 
+    @Override
     public InputStream load(String storageKey) {
         Path targetPath = resolveSecurePath(storageKey);
         if (!Files.exists(targetPath) || !Files.isRegularFile(targetPath)) {
@@ -64,6 +68,7 @@ public class LocalStorageAdapter {
         }
     }
 
+    @Override
     public void delete(String storageKey) {
         Path targetPath = resolveSecurePath(storageKey);
         try {
@@ -74,6 +79,7 @@ public class LocalStorageAdapter {
         }
     }
 
+    @Override
     public boolean exists(String storageKey) {
         Path targetPath = resolveSecurePath(storageKey);
         return Files.exists(targetPath) && Files.isRegularFile(targetPath);
