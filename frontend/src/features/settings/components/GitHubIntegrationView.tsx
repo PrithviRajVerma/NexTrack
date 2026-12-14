@@ -72,7 +72,8 @@ export const GitHubIntegrationView: React.FC = () => {
 
   const [copiedEndpoint, setCopiedEndpoint] = useState(false);
   const [statusBanner, setStatusBanner] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
-  const [isSyncingRepos, setIsSyncingRepos] = useState(false);
+  const [syncingInstallationId, setSyncingInstallationId] = useState<string | null>(null);
+  const [selectedInstallationId, setSelectedInstallationId] = useState<string>('');
 
   // Installation registration modal state
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
@@ -98,7 +99,7 @@ export const GitHubIntegrationView: React.FC = () => {
   });
 
   // Query GitHub installations for current workspace
-  const { data: installations } = useQuery<GitHubInstallation[]>({
+  const { data: installations = [] } = useQuery<GitHubInstallation[]>({
     queryKey: ['github-installations', currentWorkspace.id],
     enabled: Boolean(currentWorkspace.id),
     queryFn: async () => {
@@ -109,17 +110,34 @@ export const GitHubIntegrationView: React.FC = () => {
     },
   });
 
-  const installation = installations?.[0];
+  useEffect(() => {
+    if (installations.length === 0) {
+      if (selectedInstallationId) setSelectedInstallationId('');
+      return;
+    }
+    if (!installations.some((inst) => inst.id === selectedInstallationId)) {
+      setSelectedInstallationId(installations[0].id);
+    }
+  }, [installations, selectedInstallationId]);
 
-  // Query repositories available under the workspace installation
-  const { data: installationRepos } = useQuery<ConnectedRepo[]>({
-    queryKey: ['installation-repositories', installation?.id],
-    enabled: Boolean(installation?.id),
+  const activeInstallation =
+    installations.find((inst) => inst.id === selectedInstallationId) ?? installations[0];
+
+  // Query repositories available across all workspace installations
+  const installationIdsKey = installations.map((inst) => inst.id).join(',');
+  const { data: installationRepos = [] } = useQuery<(ConnectedRepo & { accountName: string })[]>({
+    queryKey: ['workspace-installation-repositories', currentWorkspace.id, installationIdsKey],
+    enabled: installations.length > 0,
     queryFn: async () => {
-      const res = await apiClient.get<ConnectedRepo[]>(
-        `/integrations/github/installations/${installation!.id}/repositories`
+      const repoLists = await Promise.all(
+        installations.map(async (inst) => {
+          const res = await apiClient.get<ConnectedRepo[]>(
+            `/integrations/github/installations/${inst.id}/repositories`
+          );
+          return res.data.map((repo) => ({ ...repo, accountName: inst.accountName }));
+        })
       );
-      return res.data;
+      return repoLists.flat();
     },
   });
 
@@ -176,12 +194,13 @@ export const GitHubIntegrationView: React.FC = () => {
         setupAction,
       })
       .then((res) => {
+        setSelectedInstallationId(res.data.id);
         setStatusBanner({
           type: 'success',
           message: `GitHub App installation #${res.data.installationId} (${res.data.accountName}) connected and synced.`,
         });
         queryClient.invalidateQueries({ queryKey: ['github-installations', targetWorkspaceId] });
-        queryClient.invalidateQueries({ queryKey: ['installation-repositories', res.data.id] });
+        queryClient.invalidateQueries({ queryKey: ['workspace-installation-repositories', targetWorkspaceId] });
         queryClient.invalidateQueries({ queryKey: ['project-repositories', currentProject.id] });
       })
       .catch((err: any) => {
@@ -219,15 +238,19 @@ export const GitHubIntegrationView: React.FC = () => {
     setIsRegisteringInstall(true);
     setStatusBanner(null);
     try {
-      await apiClient.post(`/workspaces/${currentWorkspace.id}/integrations/github`, {
-        installationId: parsedId,
-        accountName: newAccountName.trim(),
-        repositorySelection: 'selected',
-        permissions: '{}',
-      });
+      const res = await apiClient.post<GitHubInstallation>(
+        `/workspaces/${currentWorkspace.id}/integrations/github`,
+        {
+          installationId: parsedId,
+          accountName: newAccountName.trim(),
+          repositorySelection: 'selected',
+          permissions: '{}',
+        }
+      );
       setIsInstallModalOpen(false);
       setNewInstallationId('');
       setNewAccountName('');
+      setSelectedInstallationId(res.data.id);
       setStatusBanner({ type: 'success', message: `Registered GitHub App installation #${parsedId} for ${newAccountName.trim()}.` });
       queryClient.invalidateQueries({ queryKey: ['github-installations', currentWorkspace.id] });
     } catch (err: any) {
@@ -240,18 +263,18 @@ export const GitHubIntegrationView: React.FC = () => {
     }
   };
 
-  const handleSyncRepositories = async () => {
-    if (!installation?.id) return;
-    setIsSyncingRepos(true);
+  const handleSyncRepositories = async (target: GitHubInstallation | undefined = activeInstallation) => {
+    if (!target?.id) return;
+    setSyncingInstallationId(target.id);
     setStatusBanner(null);
     try {
       const res = await apiClient.post<ConnectedRepo[]>(
-        `/integrations/github/installations/${installation.id}/repositories/sync`
+        `/integrations/github/installations/${target.id}/repositories/sync`
       );
-      queryClient.invalidateQueries({ queryKey: ['installation-repositories', installation.id] });
+      queryClient.invalidateQueries({ queryKey: ['workspace-installation-repositories', currentWorkspace.id] });
       setStatusBanner({
         type: 'success',
-        message: `Synced ${res.data.length} repository(ies) from GitHub installation #${installation.installationId}.`,
+        message: `Synced ${res.data.length} repository(ies) from ${target.accountName} (#${target.installationId}).`,
       });
     } catch (err: any) {
       setStatusBanner({
@@ -259,13 +282,13 @@ export const GitHubIntegrationView: React.FC = () => {
         message: err?.response?.data?.detail || err?.message || 'Failed to sync repositories from GitHub.',
       });
     } finally {
-      setIsSyncingRepos(false);
+      setSyncingInstallationId(null);
     }
   };
 
   const handleLinkSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!installation?.id) {
+    if (!activeInstallation?.id) {
       setStatusBanner({
         type: 'error',
         message: 'Connect a GitHub App installation to this workspace before linking repositories.',
@@ -286,7 +309,7 @@ export const GitHubIntegrationView: React.FC = () => {
         const fullName = newRepoFullName.trim();
         const repoName = fullName.split('/').pop() || fullName;
         const res = await apiClient.post<ConnectedRepo>(
-          `/integrations/github/installations/${installation.id}/repositories`,
+          `/integrations/github/installations/${activeInstallation.id}/repositories`,
           {
             externalRepoId: newExternalRepoId.trim() || fullName,
             name: repoName,
@@ -308,7 +331,7 @@ export const GitHubIntegrationView: React.FC = () => {
       setNewExternalRepoId('');
       setNewRepoBranch('main');
       setStatusBanner({ type: 'success', message: `Repository linked to ${currentProject.name}.` });
-      queryClient.invalidateQueries({ queryKey: ['installation-repositories', installation.id] });
+      queryClient.invalidateQueries({ queryKey: ['workspace-installation-repositories', currentWorkspace.id] });
       queryClient.invalidateQueries({ queryKey: ['project-repositories', currentProject.id] });
       queryClient.invalidateQueries({ queryKey: ['project-development-overview', currentProject.id] });
     } catch (err: any) {
@@ -344,10 +367,10 @@ export const GitHubIntegrationView: React.FC = () => {
         <div>
           <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <span>GitHub App Integration & Webhook Ingestion</span>
-            {installation ? (
+            {installations.length > 0 ? (
               <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-mono font-bold border border-emerald-500/20 flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span>CONNECTED</span>
+                <span>CONNECTED ({installations.length})</span>
               </span>
             ) : (
               <span className="text-xs px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 font-mono font-bold border border-amber-500/20">
@@ -370,7 +393,7 @@ export const GitHubIntegrationView: React.FC = () => {
               }
               className="px-3.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-500 text-white font-semibold text-xs flex items-center gap-1.5 shadow-xs transition-colors"
             >
-              <span>{installation ? 'Manage on GitHub' : 'Install on GitHub'}</span>
+              <span>{installations.length > 0 ? 'Add GitHub Account' : 'Install on GitHub'}</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
           ) : (
@@ -395,14 +418,18 @@ export const GitHubIntegrationView: React.FC = () => {
             <Plus className="w-3.5 h-3.5" />
             <span>Manual ID</span>
           </button>
-          {installation && (
+          {activeInstallation && (
             <button
-              onClick={handleSyncRepositories}
-              disabled={isSyncingRepos}
+              onClick={() => handleSyncRepositories(activeInstallation)}
+              disabled={syncingInstallationId === activeInstallation.id}
               className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs flex items-center gap-1.5 shadow-xs transition-colors disabled:opacity-50"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isSyncingRepos ? 'animate-spin' : ''}`} />
-              <span>{isSyncingRepos ? 'Syncing...' : 'Sync Repos from GitHub'}</span>
+              <RefreshCw className={`w-3.5 h-3.5 ${syncingInstallationId === activeInstallation.id ? 'animate-spin' : ''}`} />
+              <span>
+                {syncingInstallationId === activeInstallation.id
+                  ? 'Syncing...'
+                  : `Sync ${activeInstallation.accountName}`}
+              </span>
             </button>
           )}
         </div>
@@ -434,22 +461,55 @@ export const GitHubIntegrationView: React.FC = () => {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
         {/* Installation */}
         <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2 shadow-xs">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-            <GitFork className="w-3.5 h-3.5 text-brand-500" />
-            <span>GitHub App Installation</span>
+          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
+            <span className="flex items-center gap-1.5">
+              <GitFork className="w-3.5 h-3.5 text-brand-500" />
+              <span>GitHub Accounts ({installations.length})</span>
+            </span>
+            <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400">
+              {githubConfig?.appConfigured ? 'RS256 Ready' : 'Key Unset'}
+            </span>
           </div>
-          {installation ? (
-            <>
-              <div className="font-mono text-xs font-bold text-slate-900 dark:text-white">
-                Installation #{installation.installationId}
-              </div>
-              <div className="text-slate-500 dark:text-slate-400">
-                Account: <span className="font-semibold text-slate-800 dark:text-slate-200">{installation.accountName}</span>
-              </div>
-              <div className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 pt-1 border-t border-slate-100 dark:border-slate-800">
-                App Key: {githubConfig?.appConfigured ? 'Configured (RS256)' : 'Not configured on server'}
-              </div>
-            </>
+          {installations.length > 0 ? (
+            <div className="space-y-1.5 max-h-28 overflow-y-auto pr-1">
+              {installations.map((inst) => {
+                const isSelected = inst.id === activeInstallation?.id;
+                const isSyncingThis = syncingInstallationId === inst.id;
+                return (
+                  <div
+                    key={inst.id}
+                    onClick={() => setSelectedInstallationId(inst.id)}
+                    className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border cursor-pointer transition-colors ${
+                      isSelected
+                        ? 'border-brand-500/40 bg-brand-500/5 dark:bg-brand-500/10'
+                        : 'border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="font-semibold text-slate-900 dark:text-white truncate">
+                        {inst.accountName}
+                      </div>
+                      <div className="font-mono text-[10px] text-slate-400">
+                        #{inst.installationId} · {inst.repositorySelection || 'selected'}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleSyncRepositories(inst);
+                      }}
+                      disabled={isSyncingThis}
+                      className="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[10px] font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1 shrink-0 disabled:opacity-50"
+                      title={`Sync repositories for ${inst.accountName}`}
+                    >
+                      <RefreshCw className={`w-3 h-3 ${isSyncingThis ? 'animate-spin' : ''}`} />
+                      <span>Sync</span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
           ) : (
             <>
               <div className="font-mono text-xs font-bold text-amber-600 dark:text-amber-400">
@@ -715,7 +775,7 @@ export const GitHubIntegrationView: React.FC = () => {
                 <option value="">-- Or enter repository manually below --</option>
                 {installationRepos.map((repo) => (
                   <option key={repo.id} value={repo.id}>
-                    {repo.fullName} ({repo.defaultBranch})
+                    {repo.fullName} ({repo.defaultBranch}) — {repo.accountName}
                   </option>
                 ))}
               </select>
@@ -724,6 +784,24 @@ export const GitHubIntegrationView: React.FC = () => {
 
           {!selectedExistingRepoId && (
             <>
+              {installations.length > 1 && (
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    GitHub Account Installation
+                  </label>
+                  <select
+                    value={activeInstallation?.id || ''}
+                    onChange={(e) => setSelectedInstallationId(e.target.value)}
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-brand-500 font-mono"
+                  >
+                    {installations.map((inst) => (
+                      <option key={inst.id} value={inst.id}>
+                        {inst.accountName} (#{inst.installationId})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div>
                 <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Repository Full Name (owner/repo) <span className="text-rose-500">*</span>
