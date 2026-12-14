@@ -1,5 +1,4 @@
 import React, { useEffect } from 'react';
-import { cn } from '@/lib/utils';
 import { X } from 'lucide-react';
 
 export interface ModalProps {
@@ -49,11 +48,13 @@ export const Modal: React.FC<ModalProps> = ({
       onClick={onClose}
     >
       <div
-        className={cn(
+        className={[
           'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full overflow-hidden animate-in zoom-in-95 duration-150',
           maxWidths[maxWidth],
-          className
-        )}
+          className,
+        ]
+          .filter(Boolean)
+          .join(' ')}
         onClick={(e) => e.stopPropagation()}
       >
         {title && (

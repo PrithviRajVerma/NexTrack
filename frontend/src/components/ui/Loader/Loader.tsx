@@ -1,5 +1,4 @@
 import React from 'react';
-import { cn } from '@/lib/utils';
 import { Loader2 } from 'lucide-react';
 
 export interface LoaderProps {
@@ -16,8 +15,8 @@ export const Loader: React.FC<LoaderProps> = ({ className, size = 'md', text }) 
   };
 
   return (
-    <div className={cn('flex flex-col items-center justify-center gap-2 text-slate-400', className)}>
-      <Loader2 className={cn('animate-spin text-brand-500', sizes[size])} />
+    <div className={['flex flex-col items-center justify-center gap-2 text-slate-400', className].filter(Boolean).join(' ')}>
+      <Loader2 className={['animate-spin text-brand-500', sizes[size]].join(' ')} />
       {text && <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{text}</span>}
     </div>
   );
