@@ -6,13 +6,11 @@ import com.auth0.jwt.interfaces.DecodedJWT;
 import com.nextrack.development.infrastructure.github.GitHubAppAuthService;
 import com.nextrack.development.infrastructure.github.GitHubAppProperties;
 import com.sun.net.httpserver.HttpServer;
-import org.bouncycastle.openssl.jcajce.JcaPEMWriter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.io.OutputStream;
-import java.io.StringWriter;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
@@ -21,6 +19,7 @@ import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Base64;
 import java.util.Date;
 import java.util.List;
 
@@ -46,12 +45,10 @@ class GitHubAppAuthServiceTests {
 
     @Test
     @DisplayName("Should successfully parse PKCS#8 RSA private key PEM")
-    void shouldParsePkcs8PrivateKey() throws Exception {
-        StringWriter writer = new StringWriter();
-        try (JcaPEMWriter pemWriter = new JcaPEMWriter(writer)) {
-            pemWriter.writeObject(testKeyPair.getPrivate());
-        }
-        String pem = writer.toString();
+    void shouldParsePkcs8PrivateKey() {
+        String encoded = Base64.getMimeEncoder(64, "\n".getBytes(StandardCharsets.UTF_8))
+                .encodeToString(testKeyPair.getPrivate().getEncoded());
+        String pem = "-----BEGIN PRIVATE KEY-----\n" + encoded + "\n-----END PRIVATE KEY-----\n";
 
         RSAPrivateKey parsedKey = authService.parsePrivateKey(pem);
         assertThat(parsedKey).isNotNull();
@@ -117,11 +114,9 @@ class GitHubAppAuthServiceTests {
     @Test
     @DisplayName("Should exchange RS256 JWT for installation token and list repositories via GitHub API")
     void shouldExchangeJwtAndListRepositoriesViaHttp() throws Exception {
-        StringWriter writer = new StringWriter();
-        try (JcaPEMWriter pemWriter = new JcaPEMWriter(writer)) {
-            pemWriter.writeObject(testKeyPair.getPrivate());
-        }
-        properties.setPrivateKey(writer.toString());
+        String encoded = Base64.getMimeEncoder(64, "\n".getBytes(StandardCharsets.UTF_8))
+                .encodeToString(testKeyPair.getPrivate().getEncoded());
+        properties.setPrivateKey("-----BEGIN PRIVATE KEY-----\n" + encoded + "\n-----END PRIVATE KEY-----\n");
 
         HttpServer server = HttpServer.create(new InetSocketAddress(0), 0);
         try {

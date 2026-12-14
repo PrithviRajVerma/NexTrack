@@ -4,23 +4,14 @@ import com.auth0.jwt.JWT;
 import com.auth0.jwt.algorithms.Algorithm;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
-import org.bouncycastle.jce.provider.BouncyCastleProvider;
-import org.bouncycastle.openssl.PEMKeyPair;
-import org.bouncycastle.openssl.PEMParser;
-import org.bouncycastle.openssl.jcajce.JcaPEMKeyConverter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-
-import java.io.StringReader;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.security.KeyFactory;
-import java.security.PrivateKey;
-import java.security.Security;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.time.Duration;
@@ -37,12 +28,6 @@ import java.util.concurrent.ConcurrentHashMap;
 public class GitHubAppAuthService {
 
     private static final Logger log = LoggerFactory.getLogger(GitHubAppAuthService.class);
-
-    static {
-        if (Security.getProvider(BouncyCastleProvider.PROVIDER_NAME) == null) {
-            Security.addProvider(new BouncyCastleProvider());
-        }
-    }
 
     private final GitHubAppProperties properties;
     private final Map<Long, CachedInstallationToken> tokenCache = new ConcurrentHashMap<>();
@@ -84,24 +69,8 @@ public class GitHubAppAuthService {
             throw new IllegalArgumentException("Private key PEM content cannot be null or empty");
         }
 
-        try (PEMParser pemParser = new PEMParser(new StringReader(pemContent))) {
-            Object parsedObject = pemParser.readObject();
-            JcaPEMKeyConverter converter = new JcaPEMKeyConverter().setProvider(BouncyCastleProvider.PROVIDER_NAME);
-
-            PrivateKey privateKey = null;
-            if (parsedObject instanceof PEMKeyPair keyPair) {
-                // PKCS#1 format (BEGIN RSA PRIVATE KEY)
-                privateKey = converter.getPrivateKey(keyPair.getPrivateKeyInfo());
-            } else if (parsedObject instanceof PrivateKeyInfo pki) {
-                // PKCS#8 format (BEGIN PRIVATE KEY)
-                privateKey = converter.getPrivateKey(pki);
-            }
-
-            if (privateKey instanceof RSAPrivateKey rsaKey) {
-                return rsaKey;
-            }
-
-            // Fallback: Attempt standard base64 DER decoding if raw base64 was provided
+        try {
+            boolean isPkcs1 = pemContent.contains("BEGIN RSA PRIVATE KEY");
             String cleaned = pemContent
                     .replace("-----BEGIN RSA PRIVATE KEY-----", "")
                     .replace("-----END RSA PRIVATE KEY-----", "")
@@ -109,13 +78,33 @@ public class GitHubAppAuthService {
                     .replace("-----END PRIVATE KEY-----", "")
                     .replaceAll("\\s+", "");
 
-            byte[] decoded = Base64.getDecoder().decode(cleaned);
-            PKCS8EncodedKeySpec spec = new PKCS8EncodedKeySpec(decoded);
-            KeyFactory kf = KeyFactory.getInstance("RSA");
-            return (RSAPrivateKey) kf.generatePrivate(spec);
+            byte[] keyBytes = Base64.getDecoder().decode(cleaned);
+            if (isPkcs1) {
+                keyBytes = wrapPkcs1InPkcs8(keyBytes);
+            }
+
+            PKCS8EncodedKeySpec spec = new PKCS8EncodedKeySpec(keyBytes);
+            return (RSAPrivateKey) KeyFactory.getInstance("RSA").generatePrivate(spec);
         } catch (Exception ex) {
             throw new IllegalArgumentException("Failed to parse RSA private key: " + ex.getMessage(), ex);
         }
+    }
+
+    private static byte[] wrapPkcs1InPkcs8(byte[] pkcs1Bytes) {
+        int pkcs1Length = pkcs1Bytes.length;
+        int totalLength = pkcs1Length + 22;
+        byte[] pkcs8Header = new byte[] {
+                0x30, (byte) 0x82, (byte) ((totalLength >> 8) & 0xff), (byte) (totalLength & 0xff),
+                0x02, 0x01, 0x00,
+                0x30, 0x0d,
+                0x06, 0x09, 0x2a, (byte) 0x86, 0x48, (byte) 0x86, (byte) 0xf7, 0x0d, 0x01, 0x01, 0x01,
+                0x05, 0x00,
+                0x04, (byte) 0x82, (byte) ((pkcs1Length >> 8) & 0xff), (byte) (pkcs1Length & 0xff)
+        };
+        byte[] pkcs8 = new byte[pkcs8Header.length + pkcs1Bytes.length];
+        System.arraycopy(pkcs8Header, 0, pkcs8, 0, pkcs8Header.length);
+        System.arraycopy(pkcs1Bytes, 0, pkcs8, pkcs8Header.length, pkcs1Bytes.length);
+        return pkcs8;
     }
 
     /**
