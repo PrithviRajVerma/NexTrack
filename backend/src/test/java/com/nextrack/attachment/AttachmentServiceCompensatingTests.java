@@ -1,7 +1,7 @@
 package com.nextrack.attachment;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.nextrack.attachment.application.port.StorageAdapter;
+import com.nextrack.attachment.application.port.LocalStorageAdapter;
 import com.nextrack.attachment.application.service.AttachmentService;
 import com.nextrack.attachment.application.service.FileMagicByteValidator;
 import com.nextrack.attachment.domain.entity.Attachment;
@@ -33,7 +33,7 @@ class AttachmentServiceCompensatingTests {
     private AttachmentRepository attachmentRepository;
 
     @Mock
-    private StorageAdapter storageAdapter;
+    private LocalStorageAdapter storageAdapter;
 
     @Mock
     private IssueService issueService;

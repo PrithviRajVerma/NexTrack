@@ -3,7 +3,7 @@ package com.nextrack.attachment.application.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nextrack.attachment.api.dto.response.AttachmentResponse;
-import com.nextrack.attachment.application.port.StorageAdapter;
+import com.nextrack.attachment.application.port.LocalStorageAdapter;
 import com.nextrack.attachment.domain.entity.Attachment;
 import com.nextrack.attachment.domain.repository.AttachmentRepository;
 import com.nextrack.audit.application.service.AuditService;
@@ -39,7 +39,7 @@ public class AttachmentService {
     private static final int HEADER_PROBE_SIZE = 4096;
 
     private final AttachmentRepository attachmentRepository;
-    private final StorageAdapter storageAdapter;
+    private final LocalStorageAdapter storageAdapter;
     private final FileMagicByteValidator magicByteValidator;
     private final IssueService issueService;
     private final ProjectService projectService;
@@ -50,7 +50,7 @@ public class AttachmentService {
 
     public AttachmentService(
             AttachmentRepository attachmentRepository,
-            StorageAdapter storageAdapter,
+            LocalStorageAdapter storageAdapter,
             FileMagicByteValidator magicByteValidator,
             IssueService issueService,
             ProjectService projectService,

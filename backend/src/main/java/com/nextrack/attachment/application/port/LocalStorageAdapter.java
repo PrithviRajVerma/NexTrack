@@ -15,7 +15,7 @@ import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 
 @Component
-public class LocalStorageAdapter implements StorageAdapter {
+public class LocalStorageAdapter {
 
     private static final Logger log = LoggerFactory.getLogger(LocalStorageAdapter.class);
 
@@ -37,7 +37,6 @@ public class LocalStorageAdapter implements StorageAdapter {
         }
     }
 
-    @Override
     public void store(String storageKey, InputStream inputStream, long expectedSize) {
         Path targetPath = resolveSecurePath(storageKey);
         try {
@@ -53,7 +52,6 @@ public class LocalStorageAdapter implements StorageAdapter {
         }
     }
 
-    @Override
     public InputStream load(String storageKey) {
         Path targetPath = resolveSecurePath(storageKey);
         if (!Files.exists(targetPath) || !Files.isRegularFile(targetPath)) {
@@ -66,7 +64,6 @@ public class LocalStorageAdapter implements StorageAdapter {
         }
     }
 
-    @Override
     public void delete(String storageKey) {
         Path targetPath = resolveSecurePath(storageKey);
         try {
@@ -77,7 +74,6 @@ public class LocalStorageAdapter implements StorageAdapter {
         }
     }
 
-    @Override
     public boolean exists(String storageKey) {
         Path targetPath = resolveSecurePath(storageKey);
         return Files.exists(targetPath) && Files.isRegularFile(targetPath);
