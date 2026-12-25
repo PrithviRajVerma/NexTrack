@@ -47,11 +47,13 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
   const [newWsSlug, setNewWsSlug] = useState('');
   const [isWsSlugManual, setIsWsSlugManual] = useState(false);
   const [isCreatingWs, setIsCreatingWs] = useState(false);
+  const [createWsError, setCreateWsError] = useState<string | null>(null);
   const [isCreateProjectOpen, setIsCreateProjectOpen] = useState(false);
   const [newPrjName, setNewPrjName] = useState('');
   const [newPrjKey, setNewPrjKey] = useState('');
   const [newPrjDesc, setNewPrjDesc] = useState('');
   const [isCreatingPrj, setIsCreatingPrj] = useState(false);
+  const [createPrjError, setCreatePrjError] = useState<string | null>(null);
 
   const workspaceRef = useRef<HTMLDivElement>(null);
   const projectRef = useRef<HTMLDivElement>(null);
@@ -93,7 +95,7 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
   const { data: health, isLoading } = useQuery<HealthResponse>({
     queryKey: ['backend-health'],
     queryFn: async () => {
-      const res = await apiClient.get<HealthResponse>(ENDPOINTS.HEALTH);
+      const res = await apiClient.get<HealthResponse>(ENDPOINTS.HEALTH, { baseURL: '' });
       return res.data;
     },
     retry: 1,
@@ -126,6 +128,7 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
     if (!newWsName.trim()) return;
 
     setIsCreatingWs(true);
+    setCreateWsError(null);
     try {
       const slug =
         newWsSlug.trim() ||
@@ -140,6 +143,8 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
       setNewWsSlug('');
       setIsWsSlugManual(false);
       invalidateProjectQueries();
+    } catch (err: any) {
+      setCreateWsError(err?.message || 'Failed to create workspace.');
     } finally {
       setIsCreatingWs(false);
     }
@@ -155,6 +160,7 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
     if (!newPrjName.trim() || !newPrjKey.trim()) return;
 
     setIsCreatingPrj(true);
+    setCreatePrjError(null);
     try {
       await projectStore.createProject(
         currentWorkspace.id,
@@ -167,6 +173,8 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
       setNewPrjKey('');
       setNewPrjDesc('');
       invalidateProjectQueries();
+    } catch (err: any) {
+      setCreatePrjError(err?.message || 'Failed to create project.');
     } finally {
       setIsCreatingPrj(false);
     }
@@ -487,6 +495,11 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
             </p>
 
             <form onSubmit={handleCreateWorkspaceSubmit} className="space-y-4 text-xs">
+              {createWsError && (
+                <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs">
+                  {createWsError}
+                </div>
+              )}
               <div>
                 <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Workspace Name
@@ -571,6 +584,11 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
             </div>
 
             <form onSubmit={handleCreateProjectSubmit} className="space-y-4 text-xs">
+              {createPrjError && (
+                <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs">
+                  {createPrjError}
+                </div>
+              )}
               <div>
                 <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Project Name <span className="text-rose-500">*</span>
@@ -599,7 +617,7 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
                 <input
                   type="text"
                   required
-                  pattern="^[A-Z0-9]{2,10}$"
+                  pattern="^[A-Za-z][A-Za-z0-9]{1,9}$"
                   maxLength={10}
                   value={newPrjKey}
                   onChange={(e) => setNewPrjKey(e.target.value.toUpperCase())}
