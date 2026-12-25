@@ -5,6 +5,9 @@ export const ENDPOINTS = {
     REFRESH: '/auth/refresh',
     LOGOUT: '/auth/logout',
   },
+  USERS: {
+    AVATAR: '/users/me/avatar',
+  },
   PROJECTS: {
     BASE: '/projects',
     DETAIL: (projectId: string) => `/projects/${projectId}`,

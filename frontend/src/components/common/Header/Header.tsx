@@ -17,7 +17,8 @@ import {
   Plus,
   FolderPlus,
   LogOut,
-  User as UserIcon 
+  User as UserIcon,
+  Camera
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/axios';
@@ -26,7 +27,8 @@ import { HealthResponse } from '@/types/api';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { NotificationDrawer, useNotifications } from '@/features/notification';
 import { useProject, projectStore } from '@/store/projectStore';
-import { useAuth } from '@/store/authStore';
+import { useAuth, authStore } from '@/store/authStore';
+import { authApi } from '@/features/auth/services/authApi';
 
 interface HeaderProps {
   isDark: boolean;
@@ -58,6 +60,9 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
   const workspaceRef = useRef<HTMLDivElement>(null);
   const projectRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [avatarError, setAvatarError] = useState(false);
 
   const {
     workspaces,
@@ -69,6 +74,32 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
   } = useProject();
 
   const { user, logout } = useAuth();
+
+  useEffect(() => {
+    setAvatarError(false);
+  }, [user?.avatarUrl]);
+
+  const handleAvatarFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      alert('Profile picture must be 5 MB or smaller.');
+      return;
+    }
+    setIsUploadingAvatar(true);
+    try {
+      const updatedUser = await authApi.uploadAvatar(file);
+      authStore.setUser(updatedUser);
+      setAvatarError(false);
+    } catch (err: any) {
+      alert(err?.message || 'Failed to upload profile picture.');
+    } finally {
+      setIsUploadingAvatar(false);
+      if (avatarInputRef.current) {
+        avatarInputRef.current.value = '';
+      }
+    }
+  };
 
   // Close dropdowns on outside click
   useEffect(() => {
@@ -422,9 +453,18 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
             className="flex items-center gap-2 p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
             title="User Profile Menu"
           >
-            <div className="w-7 h-7 rounded-full bg-indigo-600 text-white font-semibold text-xs flex items-center justify-center shadow-xs">
-              {user?.displayName ? user.displayName.charAt(0).toUpperCase() : '?'}
-            </div>
+            {user?.avatarUrl && !avatarError ? (
+              <img
+                src={user.avatarUrl}
+                alt={user.displayName || 'Profile'}
+                onError={() => setAvatarError(true)}
+                className="w-7 h-7 rounded-full object-cover border border-slate-200 dark:border-slate-700 shadow-xs"
+              />
+            ) : (
+              <div className="w-7 h-7 rounded-full bg-indigo-600 text-white font-semibold text-xs flex items-center justify-center shadow-xs">
+                {user?.displayName ? user.displayName.charAt(0).toUpperCase() : '?'}
+              </div>
+            )}
             <div className="hidden xl:block text-left text-xs">
               <span className="font-medium text-slate-800 dark:text-slate-200 block truncate max-w-[100px]">
                 {user?.displayName || 'Account'}
@@ -448,6 +488,22 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
               </div>
 
               <div className="p-1 space-y-0.5">
+                <input
+                  ref={avatarInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/gif"
+                  onChange={handleAvatarFileChange}
+                  className="hidden"
+                />
+                <button
+                  onClick={() => avatarInputRef.current?.click()}
+                  disabled={isUploadingAvatar}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors disabled:opacity-50"
+                >
+                  <Camera className="w-3.5 h-3.5 text-slate-400" />
+                  <span>{isUploadingAvatar ? 'Uploading...' : 'Change Profile Picture'}</span>
+                </button>
+
                 <button
                   onClick={() => {
                     setIsUserMenuOpen(false);
