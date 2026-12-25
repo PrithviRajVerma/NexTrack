@@ -70,6 +70,29 @@ public class ProjectService {
     }
 
     @Transactional
+    public Project updateProject(UUID projectId, String name, String rawProjectKey, String description, UUID requestingUserId) {
+        Project project = projectRepository.findById(projectId)
+                .orElseThrow(() -> new IllegalArgumentException("Project not found"));
+
+        assertUserIsProjectAdmin(projectId, requestingUserId);
+
+        if (rawProjectKey != null && !rawProjectKey.isBlank()) {
+            String normalizedKey = rawProjectKey.toUpperCase().trim();
+            if (!PROJECT_KEY_PATTERN.matcher(normalizedKey).matches()) {
+                throw new IllegalArgumentException("Project key must start with an uppercase letter, be alphanumeric, and between 2 and 10 characters (e.g. 'NT', 'CORE')");
+            }
+            if (!normalizedKey.equals(project.getProjectKey())
+                    && projectRepository.existsByWorkspaceIdAndProjectKeyIgnoreCase(project.getWorkspaceId(), normalizedKey)) {
+                throw new IllegalArgumentException("Project key '" + normalizedKey + "' already exists in this workspace");
+            }
+            project.updateKey(normalizedKey);
+        }
+
+        project.update(name != null ? name : project.getName(), description != null ? description : project.getDescription());
+        return projectRepository.save(project);
+    }
+
+    @Transactional
     public ProjectMembership addProjectMember(UUID projectId, UUID targetUserId, ProjectRole role, UUID requestingUserId) {
         Project project = projectRepository.findById(projectId)
                 .orElseThrow(() -> new IllegalArgumentException("Project not found"));

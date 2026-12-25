@@ -3,16 +3,20 @@ package com.nextrack.identity.application.service;
 import com.nextrack.identity.domain.entity.User;
 import com.nextrack.identity.domain.entity.UserStatus;
 import com.nextrack.identity.domain.repository.UserRepository;
+import com.nextrack.shared.security.UserDirectoryPort;
 import org.springframework.modulith.NamedInterface;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @NamedInterface
 @Service
-public class AuthService {
+public class AuthService implements UserDirectoryPort {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -93,6 +97,19 @@ public class AuthService {
     public String getUserDisplayName(UUID userId) {
         if (userId == null) return "User";
         return userRepository.findById(userId).map(User::getDisplayName).orElse("User");
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, UserSummary> getUserSummaries(Collection<UUID> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
+            return Map.of();
+        }
+        return userRepository.findAllById(userIds).stream()
+                .collect(Collectors.toMap(
+                        User::getId,
+                        u -> new UserSummary(u.getId(), u.getDisplayName(), u.getEmail())
+                ));
     }
 
     public record AuthResult(String accessToken, String refreshToken, User user) {}

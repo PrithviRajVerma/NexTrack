@@ -7,5 +7,7 @@ public record ProjectMemberResponse(
         UUID projectId,
         UUID userId,
         String role,
-        Instant joinedAt
+        Instant joinedAt,
+        String userDisplayName,
+        String userEmail
 ) {}

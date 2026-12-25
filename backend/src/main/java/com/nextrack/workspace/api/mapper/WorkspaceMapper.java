@@ -23,6 +23,14 @@ public final class WorkspaceMapper {
     }
 
     public static WorkspaceMemberResponse toMemberResponse(WorkspaceMembership membership) {
+        return toMemberResponse(membership, null, null);
+    }
+
+    public static WorkspaceMemberResponse toMemberResponse(
+            WorkspaceMembership membership,
+            String userDisplayName,
+            String userEmail
+    ) {
         if (membership == null) {
             return null;
         }
@@ -30,7 +38,9 @@ public final class WorkspaceMapper {
                 membership.getWorkspaceId(),
                 membership.getUserId(),
                 membership.getRole().name(),
-                membership.getJoinedAt()
+                membership.getJoinedAt(),
+                userDisplayName,
+                userEmail
         );
     }
 }

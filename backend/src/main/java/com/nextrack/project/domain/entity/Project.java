@@ -56,8 +56,16 @@ public class Project {
     public Instant getArchivedAt() { return archivedAt; }
 
     public void update(String name, String description) {
-        this.name = name.trim();
+        if (name != null && !name.isBlank()) {
+            this.name = name.trim();
+        }
         this.description = description;
+    }
+
+    public void updateKey(String projectKey) {
+        if (projectKey != null && !projectKey.isBlank()) {
+            this.projectKey = projectKey.toUpperCase().trim();
+        }
     }
 
     public void archive() {

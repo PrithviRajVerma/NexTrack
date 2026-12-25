@@ -7,5 +7,7 @@ public record WorkspaceMemberResponse(
         UUID workspaceId,
         UUID userId,
         String role,
-        Instant joinedAt
+        Instant joinedAt,
+        String userDisplayName,
+        String userEmail
 ) {}

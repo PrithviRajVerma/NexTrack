@@ -1,5 +1,6 @@
 package com.nextrack.workspace.api.controller;
 
+import com.nextrack.shared.security.UserDirectoryPort;
 import com.nextrack.shared.security.UserPrincipal;
 import com.nextrack.workspace.api.dto.request.AddMemberRequest;
 import com.nextrack.workspace.api.dto.request.CreateWorkspaceRequest;
@@ -16,6 +17,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -23,9 +25,11 @@ import java.util.UUID;
 public class WorkspaceController {
 
     private final WorkspaceService workspaceService;
+    private final UserDirectoryPort userDirectoryPort;
 
-    public WorkspaceController(WorkspaceService workspaceService) {
+    public WorkspaceController(WorkspaceService workspaceService, UserDirectoryPort userDirectoryPort) {
         this.workspaceService = workspaceService;
+        this.userDirectoryPort = userDirectoryPort;
     }
 
     @PostMapping
@@ -65,8 +69,19 @@ public class WorkspaceController {
             @PathVariable UUID id,
             @AuthenticationPrincipal UserPrincipal principal
     ) {
-        List<WorkspaceMemberResponse> members = workspaceService.listMembers(id, principal.id()).stream()
-                .map(WorkspaceMapper::toMemberResponse)
+        List<WorkspaceMembership> memberships = workspaceService.listMembers(id, principal.id());
+        Map<UUID, UserDirectoryPort.UserSummary> users = userDirectoryPort.getUserSummaries(
+                memberships.stream().map(WorkspaceMembership::getUserId).toList()
+        );
+        List<WorkspaceMemberResponse> members = memberships.stream()
+                .map(m -> {
+                    UserDirectoryPort.UserSummary u = users.get(m.getUserId());
+                    return WorkspaceMapper.toMemberResponse(
+                            m,
+                            u != null ? u.displayName() : null,
+                            u != null ? u.email() : null
+                    );
+                })
                 .toList();
         return ResponseEntity.ok(members);
     }
@@ -83,6 +98,12 @@ public class WorkspaceController {
                 request.role(),
                 principal.id()
         );
-        return ResponseEntity.status(HttpStatus.CREATED).body(WorkspaceMapper.toMemberResponse(membership));
+        UserDirectoryPort.UserSummary u = userDirectoryPort.getUserSummaries(List.of(membership.getUserId()))
+                .get(membership.getUserId());
+        return ResponseEntity.status(HttpStatus.CREATED).body(WorkspaceMapper.toMemberResponse(
+                membership,
+                u != null ? u.displayName() : null,
+                u != null ? u.email() : null
+        ));
     }
 }

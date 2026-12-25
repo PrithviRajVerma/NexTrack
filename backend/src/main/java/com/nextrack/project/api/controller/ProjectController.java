@@ -2,12 +2,14 @@ package com.nextrack.project.api.controller;
 
 import com.nextrack.project.api.dto.request.AddProjectMemberRequest;
 import com.nextrack.project.api.dto.request.CreateProjectRequest;
+import com.nextrack.project.api.dto.request.UpdateProjectRequest;
 import com.nextrack.project.api.dto.response.ProjectMemberResponse;
 import com.nextrack.project.api.dto.response.ProjectResponse;
 import com.nextrack.project.api.mapper.ProjectMapper;
 import com.nextrack.project.application.service.ProjectService;
 import com.nextrack.project.domain.entity.Project;
 import com.nextrack.project.domain.entity.ProjectMembership;
+import com.nextrack.shared.security.UserDirectoryPort;
 import com.nextrack.shared.security.UserPrincipal;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -16,6 +18,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -23,9 +26,11 @@ import java.util.UUID;
 public class ProjectController {
 
     private final ProjectService projectService;
+    private final UserDirectoryPort userDirectoryPort;
 
-    public ProjectController(ProjectService projectService) {
+    public ProjectController(ProjectService projectService, UserDirectoryPort userDirectoryPort) {
         this.projectService = projectService;
+        this.userDirectoryPort = userDirectoryPort;
     }
 
     @PostMapping("/workspaces/{workspaceId}/projects")
@@ -64,13 +69,40 @@ public class ProjectController {
         return ResponseEntity.ok(ProjectMapper.toResponse(project));
     }
 
+    @PatchMapping("/projects/{id}")
+    public ResponseEntity<ProjectResponse> updateProject(
+            @PathVariable UUID id,
+            @Valid @RequestBody UpdateProjectRequest request,
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        Project project = projectService.updateProject(
+                id,
+                request.name(),
+                request.projectKey(),
+                request.description(),
+                principal.id()
+        );
+        return ResponseEntity.ok(ProjectMapper.toResponse(project));
+    }
+
     @GetMapping("/projects/{id}/members")
     public ResponseEntity<List<ProjectMemberResponse>> listMembers(
             @PathVariable UUID id,
             @AuthenticationPrincipal UserPrincipal principal
     ) {
-        List<ProjectMemberResponse> members = projectService.listMembers(id, principal.id()).stream()
-                .map(ProjectMapper::toMemberResponse)
+        List<ProjectMembership> memberships = projectService.listMembers(id, principal.id());
+        Map<UUID, UserDirectoryPort.UserSummary> users = userDirectoryPort.getUserSummaries(
+                memberships.stream().map(ProjectMembership::getUserId).toList()
+        );
+        List<ProjectMemberResponse> members = memberships.stream()
+                .map(m -> {
+                    UserDirectoryPort.UserSummary u = users.get(m.getUserId());
+                    return ProjectMapper.toMemberResponse(
+                            m,
+                            u != null ? u.displayName() : null,
+                            u != null ? u.email() : null
+                    );
+                })
                 .toList();
         return ResponseEntity.ok(members);
     }
@@ -87,6 +119,12 @@ public class ProjectController {
                 request.role(),
                 principal.id()
         );
-        return ResponseEntity.status(HttpStatus.CREATED).body(ProjectMapper.toMemberResponse(membership));
+        UserDirectoryPort.UserSummary u = userDirectoryPort.getUserSummaries(List.of(membership.getUserId()))
+                .get(membership.getUserId());
+        return ResponseEntity.status(HttpStatus.CREATED).body(ProjectMapper.toMemberResponse(
+                membership,
+                u != null ? u.displayName() : null,
+                u != null ? u.email() : null
+        ));
     }
 }

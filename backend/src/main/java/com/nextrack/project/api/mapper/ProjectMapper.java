@@ -25,6 +25,14 @@ public final class ProjectMapper {
     }
 
     public static ProjectMemberResponse toMemberResponse(ProjectMembership membership) {
+        return toMemberResponse(membership, null, null);
+    }
+
+    public static ProjectMemberResponse toMemberResponse(
+            ProjectMembership membership,
+            String userDisplayName,
+            String userEmail
+    ) {
         if (membership == null) {
             return null;
         }
@@ -32,7 +40,9 @@ public final class ProjectMapper {
                 membership.getProjectId(),
                 membership.getUserId(),
                 membership.getRole().name(),
-                membership.getJoinedAt()
+                membership.getJoinedAt(),
+                userDisplayName,
+                userEmail
         );
     }
 }
