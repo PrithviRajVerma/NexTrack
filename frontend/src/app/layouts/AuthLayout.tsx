@@ -11,7 +11,7 @@ export const AuthLayout: React.FC = () => {
       className={`min-h-screen flex flex-col justify-between transition-colors duration-200 ${
         isDark
           ? 'dark bg-[#09090b] text-zinc-100 selection:bg-zinc-800 selection:text-white'
-          : 'bg-zinc-50 text-zinc-900 selection:bg-zinc-200 selection:text-zinc-900'
+          : 'bg-[#F4F5F7] text-[#0F1011] selection:bg-zinc-200 selection:text-zinc-900'
       }`}
     >
       {/* Minimal Top Bar */}
@@ -25,7 +25,7 @@ export const AuthLayout: React.FC = () => {
               className={`w-7 h-7 rounded-lg flex items-center justify-center border ${
                 isDark
                   ? 'bg-zinc-900 border-zinc-800 text-white'
-                  : 'bg-white border-zinc-200 text-zinc-900 shadow-xs'
+                  : 'bg-white border-[#D0D6E0] text-zinc-900 shadow-[0_1px_2px_rgba(15,16,17,0.05)]'
               }`}
             >
               <svg

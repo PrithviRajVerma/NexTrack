@@ -49,7 +49,7 @@ export const Modal: React.FC<ModalProps> = ({
     >
       <div
         className={[
-          'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full overflow-hidden animate-in zoom-in-95 duration-150',
+          'bg-white dark:bg-slate-900 border border-[#D0D6E0] dark:border-slate-800 rounded-2xl shadow-2xl w-full overflow-hidden animate-in zoom-in-95 duration-150',
           maxWidths[maxWidth],
           className,
         ]
@@ -58,7 +58,7 @@ export const Modal: React.FC<ModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {title && (
-          <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-900/50">
+          <div className="px-6 py-4 border-b border-[#D0D6E0] dark:border-slate-800 flex items-center justify-between bg-[#F4F5F7]/70 dark:bg-slate-900/50">
             <div className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
               {title}
             </div>

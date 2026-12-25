@@ -191,7 +191,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   const totalAll = board?.totalIssues || 0;
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 bg-slate-50 dark:bg-slate-950">
+    <div className="flex-1 flex flex-col min-h-0 bg-[#F4F5F7] dark:bg-slate-950">
       {/* Board Toolbar */}
       <BoardToolbar
         searchQuery={searchQuery}

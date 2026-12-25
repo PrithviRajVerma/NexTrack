@@ -206,9 +206,9 @@ export const ProjectSettingsView: React.FC = () => {
   const isMembersLoading = memberScope === 'PROJECT' ? isLoadingProjectMembers : isLoadingWorkspaceMembers;
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 bg-slate-50 dark:bg-slate-950 p-6 space-y-6 overflow-y-auto">
+    <div className="flex-1 flex flex-col min-h-0 bg-[#F4F5F7] dark:bg-slate-950 p-6 space-y-6 overflow-y-auto">
       {/* Top Title & Save Button */}
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#D0D6E0] dark:border-slate-800">
         <div>
           <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <span>Project Settings & Team Access</span>
@@ -245,7 +245,7 @@ export const ProjectSettingsView: React.FC = () => {
       </div>
 
       {/* Project Identity & Constraints Card */}
-      <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4 shadow-xs">
+      <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-[#D0D6E0] dark:border-slate-800 space-y-4 shadow-[0_1px_3px_rgba(15,16,17,0.05)] dark:shadow-xs">
         <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
           <Key className="w-3.5 h-3.5 text-brand-500" />
           <span>Project Identity & Database Constraints</span>

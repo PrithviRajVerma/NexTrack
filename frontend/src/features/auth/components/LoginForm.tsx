@@ -69,7 +69,7 @@ export const LoginForm: React.FC = () => {
 
   return (
     <div className="w-full max-w-[380px]">
-      <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/70 p-6 sm:p-8 shadow-sm dark:shadow-2xl">
+      <div className="rounded-2xl border border-[#D0D6E0] dark:border-zinc-800/90 bg-white dark:bg-zinc-900/70 p-6 sm:p-8 shadow-[0_4px_16px_rgba(15,16,17,0.07)] dark:shadow-2xl">
         {/* Heading */}
         <div className="text-center mb-6">
           <h1 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
@@ -97,7 +97,7 @@ export const LoginForm: React.FC = () => {
         <div className="space-y-2.5">
           <a
             href="/oauth2/authorization/google"
-            className="w-full flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-lg text-sm font-medium bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800/80 text-zinc-800 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-500"
+            className="w-full flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-lg text-sm font-medium bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800/80 text-zinc-800 dark:text-zinc-100 border border-[#D0D6E0] hover:border-[#BAC2DE] dark:border-zinc-800 shadow-[0_1px_2px_rgba(15,16,17,0.04)] dark:shadow-none transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-500"
           >
             <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
               <path
@@ -122,7 +122,7 @@ export const LoginForm: React.FC = () => {
 
           <a
             href="/oauth2/authorization/github"
-            className="w-full flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-lg text-sm font-medium bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800/80 text-zinc-800 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-500"
+            className="w-full flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-lg text-sm font-medium bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800/80 text-zinc-800 dark:text-zinc-100 border border-[#D0D6E0] hover:border-[#BAC2DE] dark:border-zinc-800 shadow-[0_1px_2px_rgba(15,16,17,0.04)] dark:shadow-none transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-500"
           >
             <svg className="w-4 h-4 shrink-0 fill-current" viewBox="0 0 24 24" aria-hidden="true">
               <path

@@ -39,7 +39,7 @@ export const BoardToolbar: React.FC<BoardToolbarProps> = ({
   const hasActiveFilters = searchQuery !== '' || selectedPriority !== 'ALL' || selectedType !== 'ALL' || onlyWithPRs;
 
   return (
-    <div className="border-b border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/60 backdrop-blur px-6 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-[57px] z-20">
+    <div className="border-b border-[#D0D6E0] dark:border-slate-800 bg-white/95 dark:bg-slate-900/60 backdrop-blur px-6 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-[57px] z-20">
       {/* Left side: Search & Filter Chips */}
       <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[280px]">
         {/* Search Input */}
@@ -50,7 +50,7 @@ export const BoardToolbar: React.FC<BoardToolbarProps> = ({
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Search key or title... (e.g. NT-101)"
-            className="w-full pl-9 pr-3 py-1.5 rounded-lg text-xs bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500 text-slate-900 dark:text-slate-100 placeholder-slate-400"
+            className="w-full pl-9 pr-3 py-1.5 rounded-lg text-xs bg-white dark:bg-slate-800/80 border border-[#D0D6E0] hover:border-[#BAC2DE] dark:border-slate-700 shadow-[0_1px_2px_rgba(15,16,17,0.03)] dark:shadow-none focus:outline-none focus:ring-2 focus:ring-brand-500 text-slate-900 dark:text-slate-100 placeholder-slate-400"
           />
           {searchQuery && (
             <button
@@ -63,7 +63,7 @@ export const BoardToolbar: React.FC<BoardToolbarProps> = ({
         </div>
 
         {/* Priority Filter */}
-        <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs">
+        <div className="flex items-center gap-1 bg-white dark:bg-slate-800/80 p-1 rounded-lg border border-[#D0D6E0] hover:border-[#BAC2DE] dark:border-slate-700 shadow-[0_1px_2px_rgba(15,16,17,0.03)] dark:shadow-none text-xs">
           <Filter className="w-3.5 h-3.5 text-slate-400 ml-1.5" />
           <select
             value={selectedPriority}
@@ -79,7 +79,7 @@ export const BoardToolbar: React.FC<BoardToolbarProps> = ({
         </div>
 
         {/* Type Filter */}
-        <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs">
+        <div className="flex items-center gap-1 bg-white dark:bg-slate-800/80 p-1 rounded-lg border border-[#D0D6E0] hover:border-[#BAC2DE] dark:border-slate-700 shadow-[0_1px_2px_rgba(15,16,17,0.03)] dark:shadow-none text-xs">
           <select
             value={selectedType}
             onChange={(e) => onTypeChange(e.target.value as IssueType | 'ALL')}
@@ -99,7 +99,7 @@ export const BoardToolbar: React.FC<BoardToolbarProps> = ({
           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
             onlyWithPRs
               ? 'bg-purple-500/10 border-purple-500/40 text-purple-600 dark:text-purple-400'
-              : 'bg-slate-100 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:border-slate-300'
+              : 'bg-white dark:bg-slate-800/80 border-[#D0D6E0] dark:border-slate-700 text-slate-700 dark:text-slate-400 hover:border-[#BAC2DE] shadow-[0_1px_2px_rgba(15,16,17,0.03)] dark:shadow-none'
           }`}
         >
           <GitPullRequest className="w-3.5 h-3.5" />
@@ -130,7 +130,7 @@ export const BoardToolbar: React.FC<BoardToolbarProps> = ({
           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${
             simulateConflict
               ? 'bg-rose-500/15 border-rose-500/50 text-rose-600 dark:text-rose-400 animate-pulse'
-              : 'bg-slate-100 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:border-slate-300'
+              : 'bg-white dark:bg-slate-800/80 border-[#D0D6E0] dark:border-slate-700 text-slate-700 dark:text-slate-400 hover:border-[#BAC2DE] shadow-[0_1px_2px_rgba(15,16,17,0.03)] dark:shadow-none'
           }`}
         >
           <ShieldAlert className="w-3.5 h-3.5" />

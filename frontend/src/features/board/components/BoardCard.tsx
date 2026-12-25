@@ -83,7 +83,7 @@ export const BoardCard: React.FC<BoardCardProps> = ({ card, onClick, onDragStart
       draggable
       onDragStart={(e) => onDragStart(e, card)}
       onClick={() => onClick(card)}
-      className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md hover:border-brand-500/50 dark:hover:border-brand-500/50 cursor-grab active:cursor-grabbing transition-all duration-150 group select-none relative"
+      className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-[#D0D6E0] dark:border-slate-800 shadow-[0_1px_3px_rgba(15,16,17,0.06),0_1px_2px_rgba(15,16,17,0.04)] hover:shadow-[0_4px_12px_rgba(15,16,17,0.08)] hover:border-[#5E6AD2] dark:hover:border-brand-500/50 cursor-grab active:cursor-grabbing transition-all duration-150 group select-none relative"
     >
       {/* Top Header: Type, Key, Priority */}
       <div className="flex items-center justify-between text-xs mb-2">

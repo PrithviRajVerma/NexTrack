@@ -20,7 +20,7 @@ export const Sidebar: React.FC = () => {
   ];
 
   return (
-    <aside className="w-60 border-r border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-slate-900/40 p-4 hidden md:flex flex-col justify-between shrink-0">
+    <aside className="w-60 border-r border-[#D0D6E0] dark:border-slate-800 bg-white dark:bg-slate-900/40 p-4 hidden md:flex flex-col justify-between shrink-0">
       <div className="space-y-6">
         {/* Primary Views */}
         <div className="space-y-1">
@@ -77,7 +77,7 @@ export const Sidebar: React.FC = () => {
       </div>
 
       {/* Active Project Footer Widget */}
-      <div className="p-3 rounded-xl bg-slate-100/80 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 space-y-1">
+      <div className="p-3 rounded-xl bg-[#F4F5F7] dark:bg-slate-800/50 border border-[#D0D6E0] dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400 space-y-1 shadow-[0_1px_2px_rgba(15,16,17,0.03)] dark:shadow-none">
         <div className="flex items-center justify-between">
           <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
             {currentProject.name}

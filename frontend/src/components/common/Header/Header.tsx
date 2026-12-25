@@ -232,7 +232,7 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
 
   return (
     <>
-    <header className="border-b border-slate-200 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/60 backdrop-blur sticky top-0 z-50 px-6 py-3 flex items-center justify-between">
+    <header className="border-b border-[#D0D6E0] dark:border-slate-800/80 bg-white/95 dark:bg-slate-900/60 backdrop-blur sticky top-0 z-50 px-6 py-3 flex items-center justify-between shadow-[0_1px_2px_rgba(15,16,17,0.04)] dark:shadow-none">
       <div className="flex items-center gap-4">
         {/* Mobile Menu Toggle Button */}
         <button
@@ -417,7 +417,7 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
       {/* Right Header Status & Controls */}
       <div className="flex items-center gap-3">
         {/* Backend Status Badge */}
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border bg-slate-100 dark:bg-slate-900/80 border-slate-200 dark:border-slate-800">
+        <div className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border bg-white dark:bg-slate-900/80 border-[#D0D6E0] dark:border-slate-800 shadow-[0_1px_2px_rgba(15,16,17,0.03)] dark:shadow-none">
           <span 
             className={`w-2 h-2 rounded-full ${
               isLoading 
@@ -433,7 +433,7 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
         {/* Notifications Button */}
         <button
           onClick={() => setIsNotificationOpen(true)}
-          className="relative p-2 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors"
+          className="relative p-2 rounded-lg border border-[#D0D6E0] hover:border-[#BAC2DE] dark:border-slate-800 bg-white dark:bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800/60 shadow-[0_1px_2px_rgba(15,16,17,0.04)] dark:shadow-none transition-colors"
           title="Notifications"
           aria-label="Notifications"
         >
@@ -448,7 +448,7 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
         {/* Theme Toggle Button */}
         <button
           onClick={onToggleTheme}
-          className="p-2 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors"
+          className="p-2 rounded-lg border border-[#D0D6E0] hover:border-[#BAC2DE] dark:border-slate-800 bg-white dark:bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800/60 shadow-[0_1px_2px_rgba(15,16,17,0.04)] dark:shadow-none transition-colors"
           title="Toggle Theme"
         >
           {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-700" />}
