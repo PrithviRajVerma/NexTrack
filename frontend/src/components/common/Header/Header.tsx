@@ -29,6 +29,7 @@ import { NotificationDrawer, useNotifications } from '@/features/notification';
 import { useProject, projectStore } from '@/store/projectStore';
 import { useAuth, authStore } from '@/store/authStore';
 import { authApi } from '@/features/auth/services/authApi';
+import { AvatarCropModal } from './AvatarCropModal';
 
 interface HeaderProps {
   isDark: boolean;
@@ -63,6 +64,7 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
+  const [pendingAvatarFile, setPendingAvatarFile] = useState<File | null>(null);
 
   const {
     workspaces,
@@ -79,25 +81,31 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
     setAvatarError(false);
   }, [user?.avatarUrl]);
 
-  const handleAvatarFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    if (avatarInputRef.current) {
+      avatarInputRef.current.value = '';
+    }
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      alert('Profile picture must be 5 MB or smaller.');
+    if (file.size > 10 * 1024 * 1024) {
+      alert('Please select an image smaller than 10 MB.');
       return;
     }
+    setIsUserMenuOpen(false);
+    setPendingAvatarFile(file);
+  };
+
+  const handleConfirmCroppedAvatar = async (croppedFile: File) => {
     setIsUploadingAvatar(true);
     try {
-      const updatedUser = await authApi.uploadAvatar(file);
+      const updatedUser = await authApi.uploadAvatar(croppedFile);
       authStore.setUser(updatedUser);
       setAvatarError(false);
+      setPendingAvatarFile(null);
     } catch (err: any) {
       alert(err?.message || 'Failed to upload profile picture.');
     } finally {
       setIsUploadingAvatar(false);
-      if (avatarInputRef.current) {
-        avatarInputRef.current.value = '';
-      }
     }
   };
 
@@ -772,6 +780,14 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
       <NotificationDrawer 
         isOpen={isNotificationOpen} 
         onClose={() => setIsNotificationOpen(false)} 
+      />
+
+      <AvatarCropModal
+        file={pendingAvatarFile}
+        isOpen={Boolean(pendingAvatarFile)}
+        isUploading={isUploadingAvatar}
+        onClose={() => setPendingAvatarFile(null)}
+        onConfirm={handleConfirmCroppedAvatar}
       />
     </>
   );
