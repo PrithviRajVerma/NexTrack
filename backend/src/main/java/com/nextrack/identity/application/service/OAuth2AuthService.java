@@ -4,6 +4,7 @@ import com.nextrack.identity.application.oauth2.info.OAuth2UserInfo;
 import com.nextrack.identity.domain.entity.OAuthProvider;
 import com.nextrack.identity.domain.entity.User;
 import com.nextrack.identity.domain.entity.UserOAuthIdentity;
+import com.nextrack.identity.domain.entity.UserStatus;
 import com.nextrack.identity.domain.repository.UserOAuthIdentityRepository;
 import com.nextrack.identity.domain.repository.UserRepository;
 import com.nextrack.workspace.application.service.WorkspaceService;
@@ -48,6 +49,10 @@ public class OAuth2AuthService {
             User user = userRepository.findById(existingIdentity.get().getUserId())
                     .orElseThrow(() -> new IllegalStateException("Associated user not found for identity"));
 
+            if (user.getStatus() != UserStatus.ACTIVE) {
+                throw new IllegalStateException("Account is disabled or pending verification");
+            }
+
             // Sync latest metadata
             if (userInfo.getAvatarUrl() != null && !userInfo.getAvatarUrl().equals(user.getAvatarUrl())) {
                 user.updateAvatarUrl(userInfo.getAvatarUrl());
@@ -63,6 +68,10 @@ public class OAuth2AuthService {
 
         if (existingUser.isPresent()) {
             User user = existingUser.get();
+
+            if (user.getStatus() != UserStatus.ACTIVE) {
+                throw new IllegalStateException("Account is disabled or pending verification");
+            }
 
             // Account Takeover Defense: Only link if provider verified the email
             if (!userInfo.isEmailVerified()) {

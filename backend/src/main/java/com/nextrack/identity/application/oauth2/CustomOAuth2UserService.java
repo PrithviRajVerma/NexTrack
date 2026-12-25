@@ -49,11 +49,6 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
     }
 
     private String fetchPrimaryGitHubEmail(String accessToken, OAuth2User oauth2User) {
-        Object directEmail = oauth2User.getAttributes().get("email");
-        if (directEmail != null && !((String) directEmail).isBlank()) {
-            return (String) directEmail;
-        }
-
         try {
             HttpHeaders headers = new HttpHeaders();
             headers.setBearerAuth(accessToken);
@@ -89,7 +84,7 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
                 }
             }
         } catch (Exception e) {
-            log.warn("Failed to fetch private GitHub emails: {}", e.getMessage());
+            log.warn("Failed to fetch GitHub emails from /user/emails: {}", e.getMessage());
         }
 
         return null;

@@ -27,19 +27,22 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
     private final RefreshTokenService refreshTokenService;
     private final HttpCookieOAuth2AuthorizationRequestRepository cookieRepository;
     private final String redirectUri;
+    private final String loginErrorUri;
     private final long refreshTokenExpirationSeconds;
 
     public OAuth2AuthenticationSuccessHandler(
             OAuth2AuthService oAuth2AuthService,
             RefreshTokenService refreshTokenService,
             HttpCookieOAuth2AuthorizationRequestRepository cookieRepository,
-            @Value("${nextrack.security.oauth2.redirect-uri:http://localhost:5173/auth/callback}") String redirectUri,
+            @Value("${nextrack.security.oauth2.redirect-uri:http://localhost:3000/auth/callback}") String redirectUri,
+            @Value("${nextrack.security.oauth2.login-error-uri:http://localhost:3000/auth/login?error=oauth2_failure}") String loginErrorUri,
             @Value("${nextrack.security.refresh-token-expiration-seconds:604800}") long refreshTokenExpirationSeconds
     ) {
         this.oAuth2AuthService = oAuth2AuthService;
         this.refreshTokenService = refreshTokenService;
         this.cookieRepository = cookieRepository;
         this.redirectUri = redirectUri;
+        this.loginErrorUri = loginErrorUri;
         this.refreshTokenExpirationSeconds = refreshTokenExpirationSeconds;
     }
 
@@ -49,8 +52,20 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
             HttpServletResponse response,
             Authentication authentication
     ) throws IOException {
-        OAuth2UserInfo userInfo = extractUserInfo(authentication);
-        User user = oAuth2AuthService.processOAuth2Login(userInfo);
+        User user;
+        try {
+            OAuth2UserInfo userInfo = extractUserInfo(authentication);
+            user = oAuth2AuthService.processOAuth2Login(userInfo);
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            cookieRepository.removeAuthorizationRequest(request, response);
+            String separator = loginErrorUri.contains("?") ? "&" : "?";
+            String encoded = java.net.URLEncoder.encode(
+                    ex.getMessage() != null ? ex.getMessage() : "OAuth2 login failed",
+                    java.nio.charset.StandardCharsets.UTF_8
+            );
+            getRedirectStrategy().sendRedirect(request, response, loginErrorUri + separator + "message=" + encoded);
+            return;
+        }
 
         // Issue refresh token inside token family
         RefreshTokenService.RotationResult rotationResult = refreshTokenService.createRefreshToken(user.getId());

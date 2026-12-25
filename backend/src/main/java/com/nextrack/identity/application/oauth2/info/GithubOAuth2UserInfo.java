@@ -35,8 +35,7 @@ public class GithubOAuth2UserInfo implements OAuth2UserInfo {
 
     @Override
     public boolean isEmailVerified() {
-        // If retrieved via /user/emails or direct attribute with confirmed presence
-        return verifiedEmail != null || attributes.get("email") != null;
+        return verifiedEmail != null && !verifiedEmail.isBlank();
     }
 
     @Override

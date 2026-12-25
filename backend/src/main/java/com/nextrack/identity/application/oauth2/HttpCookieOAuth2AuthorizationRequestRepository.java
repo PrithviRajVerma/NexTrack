@@ -76,7 +76,7 @@ public class HttpCookieOAuth2AuthorizationRequestRepository
 
         String encryptedValue = serializeAndEncrypt(authorizationRequest);
         if (encryptedValue != null) {
-            addCookie(response, OAUTH2_AUTHORIZATION_REQUEST_COOKIE_NAME, encryptedValue, COOKIE_EXPIRE_SECONDS);
+            addCookie(request, response, OAUTH2_AUTHORIZATION_REQUEST_COOKIE_NAME, encryptedValue, COOKIE_EXPIRE_SECONDS);
         }
     }
 
@@ -142,10 +142,11 @@ public class HttpCookieOAuth2AuthorizationRequestRepository
         return null;
     }
 
-    private void addCookie(HttpServletResponse response, String name, String value, int maxAge) {
+    private void addCookie(HttpServletRequest request, HttpServletResponse response, String name, String value, int maxAge) {
         Cookie cookie = new Cookie(name, value);
         cookie.setPath("/");
         cookie.setHttpOnly(true);
+        cookie.setSecure(request.isSecure());
         cookie.setMaxAge(maxAge);
         cookie.setAttribute("SameSite", "Lax");
         response.addCookie(cookie);

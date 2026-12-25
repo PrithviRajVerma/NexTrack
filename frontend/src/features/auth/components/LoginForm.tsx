@@ -18,9 +18,14 @@ export const LoginForm: React.FC = () => {
 
   useEffect(() => {
     const oauthError = searchParams.get('error');
+    const oauthMessage = searchParams.get('message');
     if (oauthError) {
-      setError('Single sign-on could not be completed. Please try again or use your email and password.');
+      setError(
+        oauthMessage ||
+          'Single sign-on could not be completed. Please try again or use your email and password.'
+      );
       searchParams.delete('error');
+      searchParams.delete('message');
       setSearchParams(searchParams, { replace: true });
     }
   }, [searchParams, setSearchParams]);
