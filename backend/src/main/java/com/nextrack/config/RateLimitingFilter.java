@@ -40,6 +40,14 @@ public class RateLimitingFilter extends OncePerRequestFilter {
                 sendRateLimitResponse(response, request.getRequestURI(), "Too many login attempts. Please wait 1 minute before retrying.");
                 return;
             }
+        } else if (uri.equals("/api/v1/integrations/github/webhooks")) {
+            String clientIp = getClientIp(request);
+            Bucket bucket = buckets.computeIfAbsent(clientIp + ":webhook", k -> createWebhookBucket());
+
+            if (!bucket.tryConsume(1)) {
+                sendRateLimitResponse(response, request.getRequestURI(), "Webhook rate limit exceeded. Please slow down.");
+                return;
+            }
         }
 
         filterChain.doFilter(request, response);
@@ -50,6 +58,15 @@ public class RateLimitingFilter extends OncePerRequestFilter {
                 .addLimit(Bandwidth.builder()
                         .capacity(5)
                         .refillGreedy(5, Duration.ofMinutes(1))
+                        .build())
+                .build();
+    }
+
+    private Bucket createWebhookBucket() {
+        return Bucket.builder()
+                .addLimit(Bandwidth.builder()
+                        .capacity(100)
+                        .refillGreedy(100, Duration.ofSeconds(1))
                         .build())
                 .build();
     }

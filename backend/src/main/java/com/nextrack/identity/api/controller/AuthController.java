@@ -22,15 +22,18 @@ public class AuthController {
     private final AuthService authService;
     private final long accessTokenExpirationSeconds;
     private final long refreshTokenExpirationSeconds;
+    private final boolean cookieSecure;
 
     public AuthController(
             AuthService authService,
             @Value("${nextrack.security.access-token-expiration-seconds:900}") long accessTokenExpirationSeconds,
-            @Value("${nextrack.security.refresh-token-expiration-seconds:604800}") long refreshTokenExpirationSeconds
+            @Value("${nextrack.security.refresh-token-expiration-seconds:604800}") long refreshTokenExpirationSeconds,
+            @Value("${nextrack.security.cookie-secure:false}") boolean cookieSecure
     ) {
         this.authService = authService;
         this.accessTokenExpirationSeconds = accessTokenExpirationSeconds;
         this.refreshTokenExpirationSeconds = refreshTokenExpirationSeconds;
+        this.cookieSecure = cookieSecure;
     }
 
     @PostMapping("/register")
@@ -101,7 +104,7 @@ public class AuthController {
     private void addRefreshTokenCookie(HttpServletResponse response, String refreshToken, long maxAge) {
         ResponseCookie cookie = ResponseCookie.from("refresh_token", refreshToken)
                 .httpOnly(true)
-                .secure(false) // Set to true in production over HTTPS
+                .secure(cookieSecure)
                 .sameSite("Strict")
                 .path("/api/v1/auth")
                 .maxAge(maxAge)
@@ -112,7 +115,7 @@ public class AuthController {
     private void deleteRefreshTokenCookie(HttpServletResponse response) {
         ResponseCookie cookie = ResponseCookie.from("refresh_token", "")
                 .httpOnly(true)
-                .secure(false)
+                .secure(cookieSecure)
                 .sameSite("Strict")
                 .path("/api/v1/auth")
                 .maxAge(0)
