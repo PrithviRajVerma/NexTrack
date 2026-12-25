@@ -33,7 +33,15 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nextrack_secret}
       NEXTRACK_JWT_SECRET: ${NEXTRACK_JWT_SECRET:-default_dev_jwt_secret_must_be_overridden_in_production_32bytes}
       NEXTRACK_SECURITY_ENCRYPTION_MASTER_KEY: ${NEXTRACK_SECURITY_ENCRYPTION_MASTER_KEY:-k2d8J+u5m5b2kL9N4yF3qR8sW1e4t7y0u3i6o9p2a5s=}
-      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-local}
+      NEXTRACK_COOKIE_SECURE: ${NEXTRACK_COOKIE_SECURE:-false}
+      NEXTRACK_RSA_PRIVATE_KEY: ${NEXTRACK_RSA_PRIVATE_KEY:-}
+      NEXTRACK_RSA_PUBLIC_KEY: ${NEXTRACK_RSA_PUBLIC_KEY:-}
+      NEXTRACK_OAUTH2_REDIRECT_URI: ${NEXTRACK_OAUTH2_REDIRECT_URI:-http://localhost:3000/auth/callback}
+      NEXTRACK_OAUTH2_LOGIN_ERROR_URI: ${NEXTRACK_OAUTH2_LOGIN_ERROR_URI:-http://localhost:3000/auth/login?error=oauth2_failure}
+      NEXTRACK_ATTACHMENT_STORAGE_DIR: ${NEXTRACK_ATTACHMENT_STORAGE_DIR:-/app/attachments}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+    volumes:
+      - nextrack_attachments:/app/attachments
     depends_on:
       postgres:
         condition: service_healthy
@@ -113,6 +121,8 @@ services:
 volumes:
   nextrack_pgdata:
     name: nextrack_pgdata
+  nextrack_attachments:
+    name: nextrack_attachments
   nextrack_promdata:
     name: nextrack_promdata
   nextrack_grafanadata:
