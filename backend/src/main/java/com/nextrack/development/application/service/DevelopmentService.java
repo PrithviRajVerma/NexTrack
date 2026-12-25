@@ -5,12 +5,16 @@ import com.nextrack.development.domain.entity.ConnectedRepository;
 import com.nextrack.development.domain.entity.IntegrationInstallation;
 import com.nextrack.development.domain.entity.ProjectConnectedRepository;
 import com.nextrack.development.domain.entity.WebhookInboxEvent;
+import com.nextrack.development.domain.entity.WebhookInboxStatus;
 import com.nextrack.development.domain.repository.ConnectedRepositoryRepository;
 import com.nextrack.development.domain.repository.IntegrationInstallationRepository;
 import com.nextrack.development.domain.repository.ProjectConnectedRepositoryRepository;
 import com.nextrack.development.domain.repository.WebhookInboxEventRepository;
 import com.nextrack.development.infrastructure.github.GitHubAppAuthService;
 import com.nextrack.development.infrastructure.github.GitHubAppProperties;
+import com.nextrack.project.application.service.ProjectService;
+import com.nextrack.workspace.application.service.WorkspaceService;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,6 +31,8 @@ public class DevelopmentService {
     private final WebhookInboxEventRepository webhookInboxEventRepository;
     private final GitHubAppAuthService gitHubAppAuthService;
     private final GitHubAppProperties gitHubAppProperties;
+    private final WorkspaceService workspaceService;
+    private final ProjectService projectService;
 
     public DevelopmentService(
             IntegrationInstallationRepository installationRepository,
@@ -34,7 +40,9 @@ public class DevelopmentService {
             ProjectConnectedRepositoryRepository projectConnectedRepositoryRepository,
             WebhookInboxEventRepository webhookInboxEventRepository,
             GitHubAppAuthService gitHubAppAuthService,
-            GitHubAppProperties gitHubAppProperties
+            GitHubAppProperties gitHubAppProperties,
+            WorkspaceService workspaceService,
+            ProjectService projectService
     ) {
         this.installationRepository = installationRepository;
         this.connectedRepositoryRepository = connectedRepositoryRepository;
@@ -42,10 +50,13 @@ public class DevelopmentService {
         this.webhookInboxEventRepository = webhookInboxEventRepository;
         this.gitHubAppAuthService = gitHubAppAuthService;
         this.gitHubAppProperties = gitHubAppProperties;
+        this.workspaceService = workspaceService;
+        this.projectService = projectService;
     }
 
     @Transactional
-    public InstallationResponse registerInstallation(UUID workspaceId, CreateInstallationRequest request) {
+    public InstallationResponse registerInstallation(UUID workspaceId, CreateInstallationRequest request, UUID requestingUserId) {
+        workspaceService.assertUserIsWorkspaceAdmin(workspaceId, requestingUserId);
         IntegrationInstallation installation = new IntegrationInstallation(
                 workspaceId,
                 "GITHUB",
@@ -61,7 +72,8 @@ public class DevelopmentService {
     }
 
     @Transactional
-    public InstallationResponse completeGitHubInstallationCallback(UUID workspaceId, Long installationId) {
+    public InstallationResponse completeGitHubInstallationCallback(UUID workspaceId, Long installationId, UUID requestingUserId) {
+        workspaceService.assertUserIsWorkspaceAdmin(workspaceId, requestingUserId);
         IntegrationInstallation existing = installationRepository
                 .findByProviderAndInstallationId("GITHUB", installationId)
                 .orElse(null);
@@ -94,7 +106,8 @@ public class DevelopmentService {
     }
 
     @Transactional(readOnly = true)
-    public List<InstallationResponse> listInstallations(UUID workspaceId) {
+    public List<InstallationResponse> listInstallations(UUID workspaceId, UUID requestingUserId) {
+        workspaceService.assertUserIsMember(workspaceId, requestingUserId);
         return installationRepository.findAllByWorkspaceId(workspaceId)
                 .stream()
                 .map(this::toInstallationResponse)
@@ -102,7 +115,10 @@ public class DevelopmentService {
     }
 
     @Transactional
-    public ConnectedRepositoryResponse connectRepository(UUID installationId, ConnectRepositoryRequest request) {
+    public ConnectedRepositoryResponse connectRepository(UUID installationId, ConnectRepositoryRequest request, UUID requestingUserId) {
+        IntegrationInstallation installation = installationRepository.findById(installationId)
+                .orElseThrow(() -> new IllegalArgumentException("GitHub installation not found: " + installationId));
+        workspaceService.assertUserIsWorkspaceAdmin(installation.getWorkspaceId(), requestingUserId);
         ConnectedRepository existing = connectedRepositoryRepository
                 .findByInstallationIdAndExternalRepoId(installationId, request.externalRepoId())
                 .orElse(null);
@@ -125,6 +141,14 @@ public class DevelopmentService {
 
         ConnectedRepository saved = connectedRepositoryRepository.save(repo);
         return toConnectedRepositoryResponse(saved);
+    }
+
+    @Transactional
+    public List<ConnectedRepositoryResponse> syncInstallationRepositories(UUID installationId, UUID requestingUserId) {
+        IntegrationInstallation installation = installationRepository.findById(installationId)
+                .orElseThrow(() -> new IllegalArgumentException("GitHub installation not found: " + installationId));
+        workspaceService.assertUserIsWorkspaceAdmin(installation.getWorkspaceId(), requestingUserId);
+        return syncInstallationRepositories(installationId);
     }
 
     @Transactional
@@ -157,11 +181,31 @@ public class DevelopmentService {
     }
 
     @Transactional(readOnly = true)
-    public List<WebhookInboxEventResponse> listRecentWebhookEvents() {
+    public List<WebhookInboxEventResponse> listRecentWebhookEvents(UUID requestingUserId) {
+        if (workspaceService.listWorkspacesForUser(requestingUserId).isEmpty()) {
+            return List.of();
+        }
         return webhookInboxEventRepository.findTop20ByOrderByReceivedAtDesc()
                 .stream()
                 .map(this::toWebhookInboxEventResponse)
                 .toList();
+    }
+
+    @Transactional
+    public WebhookInboxEventResponse retryWebhookEvent(UUID inboxEventId, UUID requestingUserId) {
+        WebhookInboxEvent event = webhookInboxEventRepository.findById(inboxEventId)
+                .orElseThrow(() -> new IllegalArgumentException("Webhook inbox event not found: " + inboxEventId));
+        if (workspaceService.listWorkspacesForUser(requestingUserId).isEmpty()) {
+            throw new AccessDeniedException("User does not belong to any workspace");
+        }
+        event.setStatus(WebhookInboxStatus.PENDING);
+        event.setRetryCount(0);
+        event.setNextRetryAt(Instant.now());
+        event.setLeaseOwnerToken(null);
+        event.setProcessingLeaseExpiresAt(null);
+        event.setErrorMessage(null);
+        event.setProcessedAt(null);
+        return toWebhookInboxEventResponse(webhookInboxEventRepository.save(event));
     }
 
     public GitHubIntegrationConfigResponse getGitHubIntegrationConfig() {
@@ -180,6 +224,14 @@ public class DevelopmentService {
     }
 
     @Transactional(readOnly = true)
+    public List<ConnectedRepositoryResponse> listRepositoriesForInstallation(UUID installationId, UUID requestingUserId) {
+        IntegrationInstallation installation = installationRepository.findById(installationId)
+                .orElseThrow(() -> new IllegalArgumentException("GitHub installation not found: " + installationId));
+        workspaceService.assertUserIsMember(installation.getWorkspaceId(), requestingUserId);
+        return listRepositoriesForInstallation(installationId);
+    }
+
+    @Transactional(readOnly = true)
     public List<ConnectedRepositoryResponse> listRepositoriesForInstallation(UUID installationId) {
         return connectedRepositoryRepository.findAllByInstallationId(installationId)
                 .stream()
@@ -189,6 +241,7 @@ public class DevelopmentService {
 
     @Transactional
     public void linkRepositoryToProject(UUID projectId, UUID repositoryId, UUID connectedBy) {
+        projectService.assertUserCanContribute(projectId, connectedBy);
         if (!projectConnectedRepositoryRepository.existsByProjectIdAndRepositoryId(projectId, repositoryId)) {
             ProjectConnectedRepository link = new ProjectConnectedRepository(projectId, repositoryId, connectedBy);
             projectConnectedRepositoryRepository.save(link);
@@ -196,12 +249,16 @@ public class DevelopmentService {
     }
 
     @Transactional
-    public void unlinkRepositoryFromProject(UUID projectId, UUID repositoryId) {
+    public void unlinkRepositoryFromProject(UUID projectId, UUID repositoryId, UUID requestingUserId) {
+        projectService.assertUserCanContribute(projectId, requestingUserId);
         projectConnectedRepositoryRepository.deleteByProjectIdAndRepositoryId(projectId, repositoryId);
     }
 
     @Transactional(readOnly = true)
-    public List<ConnectedRepositoryResponse> listProjectRepositories(UUID projectId) {
+    public List<ConnectedRepositoryResponse> listProjectRepositories(UUID projectId, UUID requestingUserId) {
+        if (!projectService.isUserProjectMember(projectId, requestingUserId)) {
+            throw new AccessDeniedException("User is not a member of this project");
+        }
         List<UUID> repoIds = projectConnectedRepositoryRepository.findAllByProjectId(projectId)
                 .stream()
                 .map(ProjectConnectedRepository::getRepositoryId)

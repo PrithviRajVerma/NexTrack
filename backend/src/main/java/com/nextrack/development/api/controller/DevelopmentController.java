@@ -37,55 +37,78 @@ public class DevelopmentController {
     }
 
     @GetMapping("/integrations/github/webhooks/events")
-    public ResponseEntity<List<WebhookInboxEventResponse>> listRecentWebhookEvents() {
-        return ResponseEntity.ok(developmentService.listRecentWebhookEvents());
+    public ResponseEntity<List<WebhookInboxEventResponse>> listRecentWebhookEvents(
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        return ResponseEntity.ok(developmentService.listRecentWebhookEvents(principal.id()));
+    }
+
+    @PostMapping("/integrations/github/webhooks/inbox/{id}/retry")
+    public ResponseEntity<WebhookInboxEventResponse> retryWebhookEvent(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        return ResponseEntity.ok(developmentService.retryWebhookEvent(id, principal.id()));
     }
 
     @PostMapping("/workspaces/{workspaceId}/integrations/github")
     public ResponseEntity<InstallationResponse> registerInstallation(
             @PathVariable UUID workspaceId,
-            @RequestBody CreateInstallationRequest request
+            @RequestBody CreateInstallationRequest request,
+            @AuthenticationPrincipal UserPrincipal principal
     ) {
-        InstallationResponse response = developmentService.registerInstallation(workspaceId, request);
+        InstallationResponse response = developmentService.registerInstallation(workspaceId, request, principal.id());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @PostMapping("/workspaces/{workspaceId}/integrations/github/callback")
     public ResponseEntity<InstallationResponse> completeInstallationCallback(
             @PathVariable UUID workspaceId,
-            @RequestBody InstallationCallbackRequest request
+            @RequestBody InstallationCallbackRequest request,
+            @AuthenticationPrincipal UserPrincipal principal
     ) {
         InstallationResponse response = developmentService.completeGitHubInstallationCallback(
                 workspaceId,
-                request.installationId()
+                request.installationId(),
+                principal.id()
         );
         return ResponseEntity.ok(response);
     }
 
     @GetMapping("/workspaces/{workspaceId}/integrations/github")
-    public ResponseEntity<List<InstallationResponse>> listInstallations(@PathVariable UUID workspaceId) {
-        List<InstallationResponse> response = developmentService.listInstallations(workspaceId);
+    public ResponseEntity<List<InstallationResponse>> listInstallations(
+            @PathVariable UUID workspaceId,
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        List<InstallationResponse> response = developmentService.listInstallations(workspaceId, principal.id());
         return ResponseEntity.ok(response);
     }
 
     @PostMapping("/integrations/github/installations/{installationId}/repositories")
     public ResponseEntity<ConnectedRepositoryResponse> connectRepository(
             @PathVariable UUID installationId,
-            @RequestBody ConnectRepositoryRequest request
+            @RequestBody ConnectRepositoryRequest request,
+            @AuthenticationPrincipal UserPrincipal principal
     ) {
-        ConnectedRepositoryResponse response = developmentService.connectRepository(installationId, request);
+        ConnectedRepositoryResponse response = developmentService.connectRepository(installationId, request, principal.id());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @GetMapping("/integrations/github/installations/{installationId}/repositories")
-    public ResponseEntity<List<ConnectedRepositoryResponse>> listRepositories(@PathVariable UUID installationId) {
-        List<ConnectedRepositoryResponse> response = developmentService.listRepositoriesForInstallation(installationId);
+    public ResponseEntity<List<ConnectedRepositoryResponse>> listRepositories(
+            @PathVariable UUID installationId,
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        List<ConnectedRepositoryResponse> response = developmentService.listRepositoriesForInstallation(installationId, principal.id());
         return ResponseEntity.ok(response);
     }
 
     @PostMapping("/integrations/github/installations/{installationId}/repositories/sync")
-    public ResponseEntity<List<ConnectedRepositoryResponse>> syncRepositories(@PathVariable UUID installationId) {
-        List<ConnectedRepositoryResponse> response = developmentService.syncInstallationRepositories(installationId);
+    public ResponseEntity<List<ConnectedRepositoryResponse>> syncRepositories(
+            @PathVariable UUID installationId,
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        List<ConnectedRepositoryResponse> response = developmentService.syncInstallationRepositories(installationId, principal.id());
         return ResponseEntity.ok(response);
     }
 
@@ -102,15 +125,19 @@ public class DevelopmentController {
     @DeleteMapping("/projects/{projectId}/repositories/{repositoryId}")
     public ResponseEntity<Void> unlinkRepository(
             @PathVariable UUID projectId,
-            @PathVariable UUID repositoryId
+            @PathVariable UUID repositoryId,
+            @AuthenticationPrincipal UserPrincipal principal
     ) {
-        developmentService.unlinkRepositoryFromProject(projectId, repositoryId);
+        developmentService.unlinkRepositoryFromProject(projectId, repositoryId, principal.id());
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/projects/{projectId}/repositories")
-    public ResponseEntity<List<ConnectedRepositoryResponse>> listProjectRepositories(@PathVariable UUID projectId) {
-        List<ConnectedRepositoryResponse> response = developmentService.listProjectRepositories(projectId);
+    public ResponseEntity<List<ConnectedRepositoryResponse>> listProjectRepositories(
+            @PathVariable UUID projectId,
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        List<ConnectedRepositoryResponse> response = developmentService.listProjectRepositories(projectId, principal.id());
         return ResponseEntity.ok(response);
     }
 
