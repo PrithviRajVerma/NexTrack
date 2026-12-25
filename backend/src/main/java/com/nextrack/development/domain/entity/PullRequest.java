@@ -51,6 +51,9 @@ public class PullRequest {
     @Column(name = "merged_at")
     private Instant mergedAt;
 
+    @Column(name = "provider_updated_at")
+    private Instant providerUpdatedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -102,6 +105,8 @@ public class PullRequest {
     public String getReviewStatus() { return reviewStatus; }
     public boolean isDraft() { return isDraft; }
     public Instant getMergedAt() { return mergedAt; }
+    public Instant getProviderUpdatedAt() { return providerUpdatedAt; }
+    public void setProviderUpdatedAt(Instant providerUpdatedAt) { this.providerUpdatedAt = providerUpdatedAt; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 

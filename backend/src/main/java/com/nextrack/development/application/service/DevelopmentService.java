@@ -195,8 +195,8 @@ public class DevelopmentService {
     public WebhookInboxEventResponse retryWebhookEvent(UUID inboxEventId, UUID requestingUserId) {
         WebhookInboxEvent event = webhookInboxEventRepository.findById(inboxEventId)
                 .orElseThrow(() -> new IllegalArgumentException("Webhook inbox event not found: " + inboxEventId));
-        if (workspaceService.listWorkspacesForUser(requestingUserId).isEmpty()) {
-            throw new AccessDeniedException("User does not belong to any workspace");
+        if (!workspaceService.isUserWorkspaceAdminInAny(requestingUserId)) {
+            throw new AccessDeniedException("Operation requires WORKSPACE_ADMIN privileges");
         }
         event.setStatus(WebhookInboxStatus.PENDING);
         event.setRetryCount(0);

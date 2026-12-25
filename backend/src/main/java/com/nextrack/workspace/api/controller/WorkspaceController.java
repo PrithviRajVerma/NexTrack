@@ -106,4 +106,14 @@ public class WorkspaceController {
                 u != null ? u.email() : null
         ));
     }
+
+    @DeleteMapping("/{id}/members/{userId}")
+    public ResponseEntity<Void> removeMember(
+            @PathVariable UUID id,
+            @PathVariable UUID userId,
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        workspaceService.removeMember(id, userId, principal.id());
+        return ResponseEntity.noContent().build();
+    }
 }

@@ -10,6 +10,7 @@ import com.nextrack.issue.domain.entity.Issue;
 import com.nextrack.issue.domain.repository.CommentRepository;
 import com.nextrack.project.application.service.ProjectService;
 import org.springframework.modulith.NamedInterface;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -101,6 +102,40 @@ public class CommentService {
                         c.getUpdatedAt()
                 ))
                 .toList();
+    }
+
+    @Transactional
+    public Comment updateComment(UUID issueId, UUID commentId, String body, UUID userId) {
+        Issue issue = issueService.getIssue(issueId, userId);
+        projectService.assertUserCanContribute(issue.getProjectId(), userId);
+
+        Comment comment = commentRepository.findById(commentId)
+                .orElseThrow(() -> new IllegalArgumentException("Comment not found"));
+
+        if (!comment.getIssueId().equals(issueId) || comment.isDeleted()) {
+            throw new IllegalArgumentException("Comment does not belong to the specified issue");
+        }
+        if (!comment.getAuthorId().equals(userId)) {
+            throw new AccessDeniedException("Only the comment author can edit this comment");
+        }
+
+        String oldBody = comment.getBody();
+        comment.updateBody(body);
+        Comment saved = commentRepository.save(comment);
+
+        try {
+            auditService.recordEvent(
+                    userId,
+                    "ISSUE",
+                    issueId,
+                    "COMMENT_UPDATED",
+                    objectMapper.writeValueAsString(Map.of("commentId", saved.getId().toString(), "bodyLength", oldBody.length())),
+                    objectMapper.writeValueAsString(Map.of("commentId", saved.getId().toString(), "bodyLength", saved.getBody().length())),
+                    null
+            );
+        } catch (JsonProcessingException ignored) {}
+
+        return saved;
     }
 
     @Transactional

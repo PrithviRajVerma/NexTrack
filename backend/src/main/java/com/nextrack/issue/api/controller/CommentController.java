@@ -51,6 +51,25 @@ public class CommentController {
         return ResponseEntity.ok(comments);
     }
 
+    @PatchMapping("/{commentId}")
+    public ResponseEntity<CommentResponse> updateComment(
+            @PathVariable UUID issueId,
+            @PathVariable UUID commentId,
+            @Valid @RequestBody CreateCommentRequest request,
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        Comment comment = commentService.updateComment(issueId, commentId, request.body(), principal.id());
+        CommentResponse response = new CommentResponse(
+                comment.getId(),
+                comment.getIssueId(),
+                comment.getAuthorId(),
+                comment.getBody(),
+                comment.getCreatedAt(),
+                comment.getUpdatedAt()
+        );
+        return ResponseEntity.ok(response);
+    }
+
     @DeleteMapping("/{commentId}")
     public ResponseEntity<Void> deleteComment(
             @PathVariable UUID issueId,

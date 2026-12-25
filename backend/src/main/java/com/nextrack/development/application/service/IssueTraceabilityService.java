@@ -171,19 +171,34 @@ public class IssueTraceabilityService {
         boolean isDraft = prNode.path("draft").asBoolean(false);
         boolean merged = prNode.path("merged").asBoolean(false);
         Instant mergedAt = parseInstant(prNode.path("merged_at").asText(null));
+        Instant providerUpdatedAt = parseInstant(prNode.path("updated_at").asText(null));
 
         String status = merged ? "MERGED" : ("closed".equalsIgnoreCase(state) ? "CLOSED" : "OPEN");
         String reviewStatus = "PENDING";
 
         PullRequest pr = pullRequestRepository.findByRepositoryIdAndPrNumber(repo.getId(), prNumber)
                 .map(existing -> {
+                    if (providerUpdatedAt != null
+                            && existing.getProviderUpdatedAt() != null
+                            && providerUpdatedAt.isBefore(existing.getProviderUpdatedAt())) {
+                        log.info("Ignoring out-of-order pull_request event for PR #{}: event updated_at={} < stored={}",
+                                prNumber, providerUpdatedAt, existing.getProviderUpdatedAt());
+                        return existing;
+                    }
                     existing.updateDetails(title, description, sourceBranch, targetBranch, status, reviewStatus, isDraft, mergedAt);
+                    if (providerUpdatedAt != null) {
+                        existing.setProviderUpdatedAt(providerUpdatedAt);
+                    }
                     return pullRequestRepository.save(existing);
                 })
-                .orElseGet(() -> pullRequestRepository.save(new PullRequest(
-                        repo.getId(), providerPrId, prNumber, title, description,
-                        sourceBranch, targetBranch, prUrl, status, reviewStatus, isDraft, mergedAt
-                )));
+                .orElseGet(() -> {
+                    PullRequest created = new PullRequest(
+                            repo.getId(), providerPrId, prNumber, title, description,
+                            sourceBranch, targetBranch, prUrl, status, reviewStatus, isDraft, mergedAt
+                    );
+                    created.setProviderUpdatedAt(providerUpdatedAt);
+                    return pullRequestRepository.save(created);
+                });
 
         Set<ParsedIssueKey> prKeys = new LinkedHashSet<>();
         prKeys.addAll(IssueKeyParser.extractIssueKeys(title));

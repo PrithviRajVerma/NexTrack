@@ -197,6 +197,11 @@ public class IssueService {
         }
 
         UUID oldAssigneeId = issue.getAssigneeId();
+        String oldTitle = issue.getTitle();
+        String oldPriority = issue.getPriority().name();
+        String oldType = issue.getIssueType().name();
+        Integer oldStoryPoints = issue.getStoryPoints();
+
         issue.updateDetails(
                 request.title(),
                 request.description(),
@@ -209,6 +214,33 @@ public class IssueService {
         );
 
         Issue saved = issueRepository.saveAndFlush(issue);
+
+        // Atomic audit logging for field mutations
+        try {
+            Map<String, Object> beforeMap = new LinkedHashMap<>();
+            beforeMap.put("title", oldTitle);
+            beforeMap.put("priority", oldPriority);
+            beforeMap.put("issueType", oldType);
+            beforeMap.put("assigneeId", oldAssigneeId != null ? oldAssigneeId.toString() : null);
+            beforeMap.put("storyPoints", oldStoryPoints);
+
+            Map<String, Object> afterMap = new LinkedHashMap<>();
+            afterMap.put("title", saved.getTitle());
+            afterMap.put("priority", saved.getPriority().name());
+            afterMap.put("issueType", saved.getIssueType().name());
+            afterMap.put("assigneeId", saved.getAssigneeId() != null ? saved.getAssigneeId().toString() : null);
+            afterMap.put("storyPoints", saved.getStoryPoints());
+
+            auditService.recordEvent(
+                    requestingUserId,
+                    "ISSUE",
+                    saved.getId(),
+                    "ISSUE_UPDATED",
+                    objectMapper.writeValueAsString(beforeMap),
+                    objectMapper.writeValueAsString(afterMap),
+                    null
+            );
+        } catch (JsonProcessingException ignored) {}
 
         // Transactional Outbox Event if newly assigned
         if (saved.getAssigneeId() != null && !saved.getAssigneeId().equals(oldAssigneeId) && !saved.getAssigneeId().equals(requestingUserId)) {

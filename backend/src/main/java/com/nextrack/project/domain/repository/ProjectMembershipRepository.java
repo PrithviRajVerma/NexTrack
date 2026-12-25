@@ -11,4 +11,6 @@ public interface ProjectMembershipRepository extends JpaRepository<ProjectMember
     List<ProjectMembership> findByUserId(UUID userId);
     Optional<ProjectMembership> findByProjectIdAndUserId(UUID projectId, UUID userId);
     boolean existsByProjectIdAndUserId(UUID projectId, UUID userId);
+    void deleteByProjectIdAndUserId(UUID projectId, UUID userId);
+    void deleteByProjectIdInAndUserId(List<UUID> projectIds, UUID userId);
 }

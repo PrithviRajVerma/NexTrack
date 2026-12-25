@@ -4,7 +4,9 @@ import com.nextrack.project.domain.entity.*;
 import com.nextrack.project.domain.repository.ProjectIssueCounterRepository;
 import com.nextrack.project.domain.repository.ProjectMembershipRepository;
 import com.nextrack.project.domain.repository.ProjectRepository;
+import com.nextrack.shared.events.WorkspaceMembershipRevokedEvent;
 import com.nextrack.workspace.application.service.WorkspaceService;
+import org.springframework.context.event.EventListener;
 import org.springframework.modulith.NamedInterface;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -110,6 +112,46 @@ public class ProjectService {
         return membershipRepository.save(membership);
     }
 
+    @Transactional
+    public Project archiveProject(UUID projectId, UUID requestingUserId) {
+        assertUserIsProjectAdmin(projectId, requestingUserId);
+        Project project = projectRepository.findById(projectId)
+                .orElseThrow(() -> new IllegalArgumentException("Project not found"));
+        if (project.getArchivedAt() == null) {
+            project.archive();
+            project = projectRepository.save(project);
+        }
+        return project;
+    }
+
+    @Transactional
+    public void removeProjectMember(UUID projectId, UUID targetUserId, UUID requestingUserId) {
+        assertUserIsProjectAdmin(projectId, requestingUserId);
+        ProjectMembership target = membershipRepository.findByProjectIdAndUserId(projectId, targetUserId)
+                .orElseThrow(() -> new IllegalArgumentException("User is not a member of this project"));
+
+        if (target.getRole() == ProjectRole.PROJECT_ADMIN) {
+            long adminCount = membershipRepository.findByProjectId(projectId).stream()
+                    .filter(m -> m.getRole() == ProjectRole.PROJECT_ADMIN)
+                    .count();
+            if (adminCount <= 1) {
+                throw new IllegalArgumentException("Cannot remove the sole PROJECT_ADMIN from the project");
+            }
+        }
+        membershipRepository.delete(target);
+    }
+
+    @EventListener
+    @Transactional
+    public void onWorkspaceMembershipRevoked(WorkspaceMembershipRevokedEvent event) {
+        List<UUID> projectIds = projectRepository.findByWorkspaceId(event.workspaceId()).stream()
+                .map(Project::getId)
+                .toList();
+        if (!projectIds.isEmpty()) {
+            membershipRepository.deleteByProjectIdInAndUserId(projectIds, event.userId());
+        }
+    }
+
     @Transactional(readOnly = true)
     public List<Project> listProjectsInWorkspace(UUID workspaceId, UUID requestingUserId) {
         workspaceService.assertUserIsMember(workspaceId, requestingUserId);
@@ -159,6 +201,11 @@ public class ProjectService {
                 .orElseThrow(() -> new AccessDeniedException("User is not a member of this project"));
         if (membership.getRole() == ProjectRole.VIEWER) {
             throw new AccessDeniedException("Operation requires CONTRIBUTOR or PROJECT_ADMIN privileges");
+        }
+        Project project = projectRepository.findById(projectId)
+                .orElseThrow(() -> new IllegalArgumentException("Project not found"));
+        if (project.getArchivedAt() != null && membership.getRole() != ProjectRole.PROJECT_ADMIN) {
+            throw new AccessDeniedException("Archived projects are strictly read-only for non-admin users");
         }
     }
 

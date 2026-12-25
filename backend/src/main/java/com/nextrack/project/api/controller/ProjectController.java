@@ -127,4 +127,23 @@ public class ProjectController {
                 u != null ? u.email() : null
         ));
     }
+
+    @PostMapping("/projects/{id}/archive")
+    public ResponseEntity<ProjectResponse> archiveProject(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        Project project = projectService.archiveProject(id, principal.id());
+        return ResponseEntity.ok(ProjectMapper.toResponse(project));
+    }
+
+    @DeleteMapping("/projects/{id}/members/{userId}")
+    public ResponseEntity<Void> removeMember(
+            @PathVariable UUID id,
+            @PathVariable UUID userId,
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        projectService.removeProjectMember(id, userId, principal.id());
+        return ResponseEntity.noContent().build();
+    }
 }

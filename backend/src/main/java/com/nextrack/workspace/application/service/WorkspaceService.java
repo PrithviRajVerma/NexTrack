@@ -1,10 +1,12 @@
 package com.nextrack.workspace.application.service;
 
+import com.nextrack.shared.events.WorkspaceMembershipRevokedEvent;
 import com.nextrack.workspace.domain.entity.Workspace;
 import com.nextrack.workspace.domain.entity.WorkspaceMembership;
 import com.nextrack.workspace.domain.entity.WorkspaceRole;
 import com.nextrack.workspace.domain.repository.WorkspaceMembershipRepository;
 import com.nextrack.workspace.domain.repository.WorkspaceRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.modulith.NamedInterface;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -19,13 +21,16 @@ public class WorkspaceService {
 
     private final WorkspaceRepository workspaceRepository;
     private final WorkspaceMembershipRepository membershipRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     public WorkspaceService(
             WorkspaceRepository workspaceRepository,
-            WorkspaceMembershipRepository membershipRepository
+            WorkspaceMembershipRepository membershipRepository,
+            ApplicationEventPublisher eventPublisher
     ) {
         this.workspaceRepository = workspaceRepository;
         this.membershipRepository = membershipRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -59,6 +64,29 @@ public class WorkspaceService {
 
         WorkspaceMembership membership = new WorkspaceMembership(workspaceId, targetUserId, role);
         return membershipRepository.save(membership);
+    }
+
+    @Transactional
+    public void removeMember(UUID workspaceId, UUID targetUserId, UUID requestingUserId) {
+        assertUserIsWorkspaceAdmin(workspaceId, requestingUserId);
+
+        Workspace workspace = workspaceRepository.findById(workspaceId)
+                .orElseThrow(() -> new IllegalArgumentException("Workspace not found"));
+        if (workspace.getOwnerUserId().equals(targetUserId)) {
+            throw new IllegalArgumentException("Cannot revoke workspace owner membership");
+        }
+
+        WorkspaceMembership target = membershipRepository.findByWorkspaceIdAndUserId(workspaceId, targetUserId)
+                .orElseThrow(() -> new IllegalArgumentException("User is not a member of this workspace"));
+
+        membershipRepository.delete(target);
+        eventPublisher.publishEvent(new WorkspaceMembershipRevokedEvent(workspaceId, targetUserId));
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isUserWorkspaceAdminInAny(UUID userId) {
+        return membershipRepository.findByUserId(userId).stream()
+                .anyMatch(m -> m.getRole() == WorkspaceRole.WORKSPACE_ADMIN);
     }
 
     @Transactional(readOnly = true)
