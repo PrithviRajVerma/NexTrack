@@ -1,0 +1,8 @@
+services:
+  backend:
+    image: ghcr.io/prithvirajverma/nextrack-backend:latest
+    environment:
+      JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--Xms256m -Xmx768m}
+
+  frontend:
+    image: ghcr.io/prithvirajverma/nextrack-frontend:latest
