@@ -2,18 +2,18 @@ import { type InternalAxiosRequestConfig, type AxiosResponse, AxiosError } from 
 import { apiClient } from '@/lib/axios';
 import { ENDPOINTS } from './endpoints';
 
-const TOKEN_KEY = 'nextrack_auth_token';
+let inMemoryToken: string | null = null;
 
 export const getStoredToken = (): string | null => {
-  return localStorage.getItem(TOKEN_KEY);
+  return inMemoryToken;
 };
 
 export const setStoredToken = (token: string): void => {
-  localStorage.setItem(TOKEN_KEY, token);
+  inMemoryToken = token;
 };
 
 export const clearStoredToken = (): void => {
-  localStorage.removeItem(TOKEN_KEY);
+  inMemoryToken = null;
 };
 
 export class ApiError extends Error {

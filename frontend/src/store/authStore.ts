@@ -45,17 +45,22 @@ export const authStore = {
     };
     notify();
   },
-  logout: () => {
-    apiClient.post(ENDPOINTS.AUTH.LOGOUT).catch(() => {});
-    clearStoredToken();
-    projectStore.reset();
-    globalAuthState = {
-      user: null,
-      token: null,
-      isAuthenticated: false,
-      isLoading: false,
-    };
-    notify();
+  logout: async () => {
+    try {
+      await apiClient.post(ENDPOINTS.AUTH.LOGOUT);
+    } catch {
+      // Ignore network/401 errors during logout cleanup
+    } finally {
+      clearStoredToken();
+      projectStore.reset();
+      globalAuthState = {
+        user: null,
+        token: null,
+        isAuthenticated: false,
+        isLoading: false,
+      };
+      notify();
+    }
   },
   refreshSession: async (): Promise<boolean> => {
     try {
