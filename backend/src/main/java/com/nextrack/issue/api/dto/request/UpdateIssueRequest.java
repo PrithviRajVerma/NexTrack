@@ -21,5 +21,20 @@ public record UpdateIssueRequest(
 
         @Min(value = 0, message = "Story points must be non-negative")
         @Max(value = 100, message = "Story points must not exceed 100")
-        Integer storyPoints
-) {}
+        Integer storyPoints,
+
+        Long version,
+        Boolean clearAssignee
+) {
+    public UpdateIssueRequest(
+            String title,
+            String description,
+            IssueType issueType,
+            IssuePriority priority,
+            UUID assigneeId,
+            Instant dueDate,
+            Integer storyPoints
+    ) {
+        this(title, description, issueType, priority, assigneeId, dueDate, storyPoints, null, null);
+    }
+}

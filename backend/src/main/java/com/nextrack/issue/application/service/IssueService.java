@@ -188,6 +188,10 @@ public class IssueService {
 
         projectService.assertUserCanContribute(issue.getProjectId(), requestingUserId);
 
+        if (request.version() != null && !request.version().equals(issue.getVersion())) {
+            throw new ObjectOptimisticLockingFailureException(Issue.class, issue.getId());
+        }
+
         if (request.assigneeId() != null && !request.assigneeId().equals(issue.getAssigneeId())) {
             assertAssigneeInProject(issue.getProjectId(), request.assigneeId());
         }
@@ -200,10 +204,11 @@ public class IssueService {
                 request.priority(),
                 request.assigneeId(),
                 request.dueDate(),
-                request.storyPoints()
+                request.storyPoints(),
+                request.clearAssignee()
         );
 
-        Issue saved = issueRepository.save(issue);
+        Issue saved = issueRepository.saveAndFlush(issue);
 
         // Transactional Outbox Event if newly assigned
         if (saved.getAssigneeId() != null && !saved.getAssigneeId().equals(oldAssigneeId) && !saved.getAssigneeId().equals(requestingUserId)) {

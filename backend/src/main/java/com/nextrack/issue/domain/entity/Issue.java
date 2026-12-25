@@ -117,6 +117,19 @@ public class Issue {
             Instant dueDate,
             Integer storyPoints
     ) {
+        updateDetails(title, description, issueType, priority, assigneeId, dueDate, storyPoints, false);
+    }
+
+    public void updateDetails(
+            String title,
+            String description,
+            IssueType issueType,
+            IssuePriority priority,
+            UUID assigneeId,
+            Instant dueDate,
+            Integer storyPoints,
+            Boolean clearAssignee
+    ) {
         if (title != null && !title.isBlank()) {
             this.title = title.trim();
         }
@@ -129,9 +142,17 @@ public class Issue {
         if (priority != null) {
             this.priority = priority;
         }
-        this.assigneeId = assigneeId;
-        this.dueDate = dueDate;
-        this.storyPoints = storyPoints;
+        if (Boolean.TRUE.equals(clearAssignee)) {
+            this.assigneeId = null;
+        } else if (assigneeId != null) {
+            this.assigneeId = assigneeId;
+        }
+        if (dueDate != null) {
+            this.dueDate = dueDate;
+        }
+        if (storyPoints != null) {
+            this.storyPoints = storyPoints;
+        }
         this.updatedAt = Instant.now();
     }
 
