@@ -152,6 +152,33 @@ export const projectStore = {
     }
   },
 
+  updateProject: async (
+    projectId: string,
+    payload: { name?: string; projectKey?: string; description?: string }
+  ): Promise<ProjectItem> => {
+    const res = await apiClient.patch<ProjectItem>(`/projects/${projectId}`, payload);
+    const updated = res.data;
+    globalProjectState = {
+      ...globalProjectState,
+      projects: globalProjectState.projects.map((p) => (p.id === projectId ? updated : p)),
+      currentProject:
+        globalProjectState.currentProject.id === projectId ? updated : globalProjectState.currentProject,
+    };
+    notify();
+    return updated;
+  },
+
+  reset: () => {
+    globalProjectState = {
+      workspaces: [],
+      projects: [],
+      currentWorkspace: EMPTY_WORKSPACE,
+      currentProject: EMPTY_PROJECT,
+      isLoading: false,
+    };
+    notify();
+  },
+
   subscribe: (listener: (state: ProjectState) => void) => {
     listeners.add(listener);
     return () => {

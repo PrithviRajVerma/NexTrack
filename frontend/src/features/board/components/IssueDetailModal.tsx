@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { BoardCard, IssueStatus, IssueComment, AuditEvent, IssueAttachment, IssuePriority, IssueType } from '../types/board.types';
+import { BoardCard, IssueDetail, IssueStatus, IssueComment, AuditEvent, IssueAttachment, IssuePriority, IssueType } from '../types/board.types';
+import { apiClient } from '@/lib/axios';
 import { 
   MessageSquare, 
   History, 
@@ -69,6 +70,27 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
     enabled: isOpen && !!card && (activeTab === 'attachments' || activeTab === 'details'),
   });
 
+  // Full Issue Detail Query (populates description, assigneeId, version)
+  const { data: issueDetail } = useQuery<IssueDetail>({
+    queryKey: ['issue-detail', card?.id],
+    queryFn: () => boardApi.fetchIssue(card!.id),
+    enabled: isOpen && !!card,
+  });
+
+  // Project Members Query for Assignee Picker
+  const { data: projectMembers = [] } = useQuery<Array<{ userId: string; userDisplayName?: string; userEmail?: string }>>({
+    queryKey: ['project-members', card?.projectId],
+    queryFn: async () => {
+      try {
+        const res = await apiClient.get(`/projects/${card!.projectId}/members`);
+        return res.data;
+      } catch {
+        return [];
+      }
+    },
+    enabled: isOpen && !!card?.projectId,
+  });
+
   // Edit State
   const [isEditing, setIsEditing] = useState(false);
   const [editTitle, setEditTitle] = useState('');
@@ -76,40 +98,49 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
   const [editPriority, setEditPriority] = useState<IssuePriority>('MEDIUM');
   const [editType, setEditType] = useState<IssueType>('TASK');
   const [editStoryPoints, setEditStoryPoints] = useState('');
+  const [editAssigneeId, setEditAssigneeId] = useState('');
   const [isSavingEdit, setIsSavingEdit] = useState(false);
 
   useEffect(() => {
     if (card) {
-      setEditTitle(card.title || '');
-      setEditDescription((card as any).description || '');
-      setEditPriority(card.priority || 'MEDIUM');
-      setEditType(card.issueType || 'TASK');
-      setEditStoryPoints(card.storyPoints != null ? String(card.storyPoints) : '');
+      setEditTitle(issueDetail?.title ?? card.title ?? '');
+      setEditDescription(issueDetail?.description ?? (card as any).description ?? '');
+      setEditPriority(issueDetail?.priority ?? card.priority ?? 'MEDIUM');
+      setEditType(issueDetail?.issueType ?? card.issueType ?? 'TASK');
+      const sp = issueDetail?.storyPoints ?? card.storyPoints;
+      setEditStoryPoints(sp != null ? String(sp) : '');
+      setEditAssigneeId(issueDetail?.assigneeId ?? card.assigneeId ?? '');
       setIsEditing(false);
     }
-  }, [card]);
+  }, [card, issueDetail]);
 
   const handleSaveEdit = async () => {
     if (!card || !editTitle.trim()) return;
     setIsSavingEdit(true);
     try {
+      const currentAssignee = issueDetail?.assigneeId ?? card.assigneeId;
       const updated = await boardApi.updateIssue(card.id, {
         title: editTitle.trim(),
         description: editDescription.trim() || undefined,
         priority: editPriority,
         issueType: editType,
         storyPoints: editStoryPoints.trim() ? parseInt(editStoryPoints, 10) : null,
+        assigneeId: editAssigneeId || undefined,
+        clearAssignee: !editAssigneeId && Boolean(currentAssignee),
+        version: issueDetail?.version ?? card.version,
       });
 
       card.title = updated.title;
       card.priority = updated.priority;
       card.issueType = updated.issueType;
       card.storyPoints = updated.storyPoints;
-      (card as any).description = (updated as any).description || editDescription.trim();
+      card.assigneeId = updated.assigneeId;
+      card.version = updated.version;
+      (card as any).description = updated.description ?? editDescription.trim();
 
       setIsEditing(false);
       queryClient.invalidateQueries({ queryKey: ['board'] });
-      queryClient.invalidateQueries({ queryKey: ['board-view'] });
+      queryClient.invalidateQueries({ queryKey: ['issue-detail', card.id] });
       queryClient.invalidateQueries({ queryKey: ['issue-history', card.id] });
       onErrorToast('Issue Updated', 'Successfully saved issue modifications.', 'success');
     } catch (err: any) {
@@ -390,6 +421,24 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
                           className="w-full px-2.5 py-1.5 text-xs font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:ring-1 focus:ring-brand-500"
                         />
                       </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                        Assignee
+                      </label>
+                      <select
+                        value={editAssigneeId}
+                        onChange={(e) => setEditAssigneeId(e.target.value)}
+                        className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:ring-1 focus:ring-brand-500"
+                      >
+                        <option value="">Unassigned</option>
+                        {projectMembers.map((m) => (
+                          <option key={m.userId} value={m.userId}>
+                            {m.userDisplayName || m.userId.slice(0, 8)} {m.userEmail ? `(${m.userEmail})` : ''}
+                          </option>
+                        ))}
+                      </select>
                     </div>
 
                     <div>

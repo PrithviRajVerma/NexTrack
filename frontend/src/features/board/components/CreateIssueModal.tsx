@@ -1,9 +1,19 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { CreateIssuePayload, IssuePriority, IssueStatus, IssueType } from '../types/board.types';
 import { Modal } from '@/components/ui/Modal';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { Plus, AlertCircle } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { useProject } from '@/store/projectStore';
+import { apiClient } from '@/lib/axios';
+
+interface ProjectMemberOption {
+  userId: string;
+  role: string;
+  userDisplayName?: string;
+  userEmail?: string;
+}
 
 interface CreateIssueModalProps {
   isOpen: boolean;
@@ -18,15 +28,34 @@ export const CreateIssueModal: React.FC<CreateIssueModalProps> = ({
   onSubmit,
   initialStatus = 'BACKLOG',
 }) => {
+  const { currentProject } = useProject();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [issueType, setIssueType] = useState<IssueType>('TASK');
   const [priority, setPriority] = useState<IssuePriority>('MEDIUM');
   const [storyPoints, setStoryPoints] = useState<number | ''>(3);
+  const [assigneeId, setAssigneeId] = useState<string>('');
   const [dueDate, setDueDate] = useState('');
   const [targetStatus, setTargetStatus] = useState<IssueStatus>(initialStatus);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setTargetStatus(initialStatus);
+  }, [initialStatus, isOpen]);
+
+  const { data: projectMembers = [] } = useQuery<ProjectMemberOption[]>({
+    queryKey: ['project-members', currentProject.id],
+    enabled: isOpen && Boolean(currentProject.id),
+    queryFn: async () => {
+      try {
+        const res = await apiClient.get<ProjectMemberOption[]>(`/projects/${currentProject.id}/members`);
+        return res.data;
+      } catch {
+        return [];
+      }
+    },
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,6 +73,7 @@ export const CreateIssueModal: React.FC<CreateIssueModalProps> = ({
           description: description.trim() || undefined,
           issueType,
           priority,
+          assigneeId: assigneeId || undefined,
           storyPoints: storyPoints === '' ? undefined : Number(storyPoints),
           dueDate: dueDate ? new Date(dueDate).toISOString() : undefined,
         },
@@ -53,6 +83,7 @@ export const CreateIssueModal: React.FC<CreateIssueModalProps> = ({
       setTitle('');
       setDescription('');
       setStoryPoints(3);
+      setAssigneeId('');
       setDueDate('');
       onClose();
     } catch (err: any) {
@@ -161,6 +192,25 @@ export const CreateIssueModal: React.FC<CreateIssueModalProps> = ({
               <option value="IN_PROGRESS">In Progress</option>
             </select>
           </div>
+        </div>
+
+        {/* Assignee */}
+        <div>
+          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            Assignee (Optional)
+          </label>
+          <select
+            value={assigneeId}
+            onChange={(e) => setAssigneeId(e.target.value)}
+            className="w-full px-3 py-2 rounded-lg text-xs bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500 text-slate-900 dark:text-slate-100 cursor-pointer"
+          >
+            <option value="">Unassigned</option>
+            {projectMembers.map((member) => (
+              <option key={member.userId} value={member.userId}>
+                {member.userDisplayName || member.userId.slice(0, 8)} {member.userEmail ? `(${member.userEmail})` : ''}
+              </option>
+            ))}
+          </select>
         </div>
 
         {/* Description */}

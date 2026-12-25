@@ -89,6 +89,7 @@ export const GitHubIntegrationView: React.FC = () => {
   const [newRepoBranch, setNewRepoBranch] = useState('main');
   const [isLinkingRepo, setIsLinkingRepo] = useState(false);
   const [unlinkingRepoId, setUnlinkingRepoId] = useState<string | null>(null);
+  const [retryingEventId, setRetryingEventId] = useState<string | null>(null);
 
   const { data: githubConfig } = useQuery<GitHubIntegrationConfig>({
     queryKey: ['github-integration-config'],
@@ -341,6 +342,26 @@ export const GitHubIntegrationView: React.FC = () => {
       });
     } finally {
       setIsLinkingRepo(false);
+    }
+  };
+
+  const handleRetryWebhookEvent = async (eventId: string) => {
+    try {
+      setRetryingEventId(eventId);
+      setStatusBanner(null);
+      await apiClient.post(`/integrations/github/webhooks/inbox/${eventId}/retry`);
+      setStatusBanner({
+        type: 'success',
+        message: 'Dead-letter webhook event queued for immediate retry.',
+      });
+      refetchEvents();
+    } catch (err: any) {
+      setStatusBanner({
+        type: 'error',
+        message: err?.message || 'Failed to retry webhook event.',
+      });
+    } finally {
+      setRetryingEventId(null);
     }
   };
 
@@ -698,7 +719,19 @@ export const GitHubIntegrationView: React.FC = () => {
                       {evt.retryCount}
                     </td>
                     <td className="p-3 pr-5 font-mono text-slate-400 text-right">
-                      {formatDate(evt.receivedAt)}
+                      <div className="inline-flex items-center gap-2 justify-end">
+                        <span>{formatDate(evt.receivedAt)}</span>
+                        {evt.status === 'FAILED' && (
+                          <button
+                            type="button"
+                            onClick={() => handleRetryWebhookEvent(evt.id)}
+                            disabled={retryingEventId === evt.id}
+                            className="px-2 py-0.5 rounded bg-brand-600 hover:bg-brand-500 text-white text-[10px] font-sans font-semibold disabled:opacity-50"
+                          >
+                            {retryingEventId === evt.id ? 'Retrying...' : 'Retry'}
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))

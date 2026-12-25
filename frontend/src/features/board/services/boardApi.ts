@@ -4,6 +4,8 @@ import {
   BoardCard, 
   BoardView, 
   CreateIssuePayload, 
+  UpdateIssuePayload,
+  IssueDetail,
   TransitionPayload, 
   IssueComment, 
   AuditEvent,
@@ -48,8 +50,13 @@ export const boardApi = {
     return res.data;
   },
 
-  updateIssue: async (issueId: string, payload: Partial<CreateIssuePayload>): Promise<BoardCard> => {
-    const res = await apiClient.patch<BoardCard>(ENDPOINTS.ISSUES.DETAIL(issueId), payload);
+  fetchIssue: async (issueId: string): Promise<IssueDetail> => {
+    const res = await apiClient.get<IssueDetail>(ENDPOINTS.ISSUES.DETAIL(issueId));
+    return res.data;
+  },
+
+  updateIssue: async (issueId: string, payload: UpdateIssuePayload): Promise<IssueDetail> => {
+    const res = await apiClient.patch<IssueDetail>(ENDPOINTS.ISSUES.DETAIL(issueId), payload);
     return res.data;
   },
 

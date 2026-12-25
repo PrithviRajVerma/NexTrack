@@ -15,9 +15,29 @@ export function useBoard(projectId: string) {
     mutationFn: async ({ payload, initialStatus }: { payload: CreateIssuePayload; initialStatus: IssueStatus }) => {
       const created = await boardApi.createIssue(projectId, payload);
       if (initialStatus !== 'BACKLOG' && created.id) {
+        let currentVersion = created.version ?? 0;
+        if (initialStatus === 'TO_DO') {
+          const moved = await boardApi.transitionIssue(created.id, {
+            targetStatus: 'TO_DO',
+            version: currentVersion,
+          });
+          return moved;
+        }
+        if (initialStatus === 'IN_PROGRESS') {
+          const toDo = await boardApi.transitionIssue(created.id, {
+            targetStatus: 'TO_DO',
+            version: currentVersion,
+          });
+          currentVersion = toDo.version ?? currentVersion + 1;
+          const inProgress = await boardApi.transitionIssue(created.id, {
+            targetStatus: 'IN_PROGRESS',
+            version: currentVersion,
+          });
+          return inProgress;
+        }
         await boardApi.transitionIssue(created.id, {
           targetStatus: initialStatus,
-          version: created.version || 0,
+          version: currentVersion,
         });
       }
       return created;

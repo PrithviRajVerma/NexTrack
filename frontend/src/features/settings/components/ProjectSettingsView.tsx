@@ -15,7 +15,7 @@ import {
   ShieldCheck
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useProject } from '@/store/projectStore';
+import { useProject, projectStore } from '@/store/projectStore';
 import { apiClient } from '@/lib/axios';
 import { formatDate } from '@/utils/formatDate';
 import { Loader } from '@/components/ui/Loader';
@@ -50,6 +50,8 @@ export const ProjectSettingsView: React.FC = () => {
   const [projectKey, setProjectKey] = useState(currentProject.projectKey);
   const [projectDesc, setProjectDesc] = useState(currentProject.description || '');
   const [isSaved, setIsSaved] = useState(false);
+  const [isSavingConfig, setIsSavingConfig] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
     setProjectName(currentProject.name);
@@ -120,10 +122,27 @@ export const ProjectSettingsView: React.FC = () => {
     },
   });
 
-  const handleSaveConfig = (e: React.FormEvent) => {
+  const handleSaveConfig = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSaved(true);
-    setTimeout(() => setIsSaved(false), 3000);
+    if (!currentProject.id) return;
+    setIsSavingConfig(true);
+    setSaveError(null);
+    setIsSaved(false);
+    try {
+      await projectStore.updateProject(currentProject.id, {
+        name: projectName.trim(),
+        projectKey: projectKey.trim().toUpperCase(),
+        description: projectDesc,
+      });
+      queryClient.invalidateQueries({ queryKey: ['board'] });
+      queryClient.invalidateQueries({ queryKey: ['project-development-overview'] });
+      setIsSaved(true);
+      setTimeout(() => setIsSaved(false), 3000);
+    } catch (err: any) {
+      setSaveError(err?.message || 'Failed to save project settings.');
+    } finally {
+      setIsSavingConfig(false);
+    }
   };
 
   const handleInviteSubmit = async (e: React.FormEvent) => {
@@ -203,6 +222,11 @@ export const ProjectSettingsView: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-3">
+          {saveError && (
+            <span className="text-xs text-rose-600 dark:text-rose-400 font-medium">
+              {saveError}
+            </span>
+          )}
           {isSaved && (
             <span className="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-semibold animate-in fade-in">
               <CheckCircle className="w-4 h-4" />
@@ -211,10 +235,11 @@ export const ProjectSettingsView: React.FC = () => {
           )}
           <button
             onClick={handleSaveConfig}
-            className="px-3.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-500 text-white font-semibold text-xs transition-colors flex items-center gap-1.5 shadow-xs"
+            disabled={isSavingConfig}
+            className="px-3.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-500 disabled:opacity-50 text-white font-semibold text-xs transition-colors flex items-center gap-1.5 shadow-xs"
           >
             <Save className="w-3.5 h-3.5" />
-            <span>Save Configuration</span>
+            <span>{isSavingConfig ? 'Saving...' : 'Save Configuration'}</span>
           </button>
         </div>
       </div>

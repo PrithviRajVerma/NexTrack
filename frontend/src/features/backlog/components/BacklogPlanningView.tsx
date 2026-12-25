@@ -117,13 +117,9 @@ export const BacklogPlanningView: React.FC = () => {
   };
 
   const handleCreateModalSubmit = async (payload: CreateIssuePayload, status: IssueStatus) => {
-    try {
-      await createIssue({ payload, initialStatus: status });
-      addToast('Issue Created', `Issue added in ${status}`, 'success');
-      refetch();
-    } catch {
-      addToast('Issue Created (Local)', `Issue created in ${status}`, 'success');
-    }
+    await createIssue({ payload, initialStatus: status });
+    addToast('Issue Created', `Issue added in ${status}`, 'success');
+    refetch();
   };
 
   const handleQuickTransition = async (e: React.MouseEvent, card: BoardCard, targetStatus: IssueStatus) => {

@@ -3,6 +3,7 @@ import { UserProfile } from '@/types/global';
 import { getStoredToken, setStoredToken, clearStoredToken } from '@/services/api/interceptors';
 import { apiClient } from '@/lib/axios';
 import { ENDPOINTS } from '@/services/api/endpoints';
+import { projectStore } from './projectStore';
 
 interface AuthState {
   user: UserProfile | null;
@@ -47,6 +48,7 @@ export const authStore = {
   logout: () => {
     apiClient.post(ENDPOINTS.AUTH.LOGOUT).catch(() => {});
     clearStoredToken();
+    projectStore.reset();
     globalAuthState = {
       user: null,
       token: null,

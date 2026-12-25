@@ -133,16 +133,12 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 
   // Create Issue Handler
   const handleCreateIssue = async (payload: CreateIssuePayload, initialStatus: IssueStatus) => {
-    try {
-      const created = await createIssue({ payload, initialStatus });
-      addToast(
-        'Issue Created',
-        `${created.issueKey || 'New Issue'} created in ${initialStatus}`,
-        'success'
-      );
-    } catch {
-      addToast('Issue Created (Local)', `Issue created in ${initialStatus}`, 'success');
-    }
+    const created = await createIssue({ payload, initialStatus });
+    addToast(
+      'Issue Created',
+      `${created.issueKey || 'New Issue'} created in ${initialStatus}`,
+      'success'
+    );
   };
 
   // Filtered Cards per Column

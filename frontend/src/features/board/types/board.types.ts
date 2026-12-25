@@ -44,6 +44,31 @@ export interface CreateIssuePayload {
   storyPoints?: number | null;
 }
 
+export interface UpdateIssuePayload extends Partial<CreateIssuePayload> {
+  version?: number;
+  clearAssignee?: boolean;
+}
+
+export interface IssueDetail {
+  id: string;
+  projectId: string;
+  projectKey: string;
+  issueNumber: number;
+  issueKey: string;
+  title: string;
+  description?: string | null;
+  issueType: IssueType;
+  status: IssueStatus;
+  priority: IssuePriority;
+  reporterId: string;
+  assigneeId?: string | null;
+  dueDate?: string | null;
+  storyPoints?: number | null;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface TransitionPayload {
   targetStatus: IssueStatus;
   version: number;
