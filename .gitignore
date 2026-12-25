@@ -29,6 +29,11 @@ node_modules/
 **/node_modules/
 *.log
 
+# UI mockups & screen previews
+uiscreen/
+screens/
+ui-linear-dark/
+
 # Impeccable runtime state & ephemeral files
 **/.impeccable/config.local.json
 **/.impeccable/hook.cache.json
