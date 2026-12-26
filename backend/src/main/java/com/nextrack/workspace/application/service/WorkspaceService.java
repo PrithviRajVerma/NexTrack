@@ -67,6 +67,15 @@ public class WorkspaceService {
     }
 
     @Transactional
+    public WorkspaceMembership addMemberIfAbsent(UUID workspaceId, UUID targetUserId, String roleName) {
+        WorkspaceRole role = (roleName == null || roleName.isBlank())
+                ? WorkspaceRole.MEMBER
+                : WorkspaceRole.valueOf(roleName.trim().toUpperCase());
+        return membershipRepository.findByWorkspaceIdAndUserId(workspaceId, targetUserId)
+                .orElseGet(() -> membershipRepository.save(new WorkspaceMembership(workspaceId, targetUserId, role)));
+    }
+
+    @Transactional
     public void removeMember(UUID workspaceId, UUID targetUserId, UUID requestingUserId) {
         assertUserIsWorkspaceAdmin(workspaceId, requestingUserId);
 
@@ -108,6 +117,18 @@ public class WorkspaceService {
     public List<WorkspaceMembership> listMembers(UUID workspaceId, UUID requestingUserId) {
         assertUserIsMember(workspaceId, requestingUserId);
         return membershipRepository.findByWorkspaceId(workspaceId);
+    }
+
+    @Transactional(readOnly = true)
+    public String getWorkspaceName(UUID workspaceId) {
+        return workspaceRepository.findById(workspaceId)
+                .map(Workspace::getName)
+                .orElseThrow(() -> new IllegalArgumentException("Workspace not found"));
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isUserMember(UUID workspaceId, UUID userId) {
+        return membershipRepository.existsByWorkspaceIdAndUserId(workspaceId, userId);
     }
 
     public void assertUserIsMember(UUID workspaceId, UUID userId) {

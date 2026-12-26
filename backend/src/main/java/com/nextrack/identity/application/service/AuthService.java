@@ -19,6 +19,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.Collection;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -127,6 +128,16 @@ public class AuthService implements UserDirectoryPort {
                         User::getId,
                         u -> new UserSummary(u.getId(), u.getDisplayName(), u.getEmail())
                 ));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<UserSummary> findByEmail(String email) {
+        if (email == null || email.isBlank()) {
+            return Optional.empty();
+        }
+        return userRepository.findByEmailIgnoreCase(email.trim())
+                .map(u -> new UserSummary(u.getId(), u.getDisplayName(), u.getEmail()));
     }
 
     @Transactional

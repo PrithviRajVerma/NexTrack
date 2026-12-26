@@ -100,6 +100,12 @@ nextrack:
     oauth2:
       redirect-uri: ${NEXTRACK_OAUTH2_REDIRECT_URI:http://localhost:3000/auth/callback}
       login-error-uri: ${NEXTRACK_OAUTH2_LOGIN_ERROR_URI:http://localhost:3000/auth/login?error=oauth2_failure}
+  app:
+    base-url: ${NEXTRACK_APP_BASE_URL:http://localhost:3000}
+  mail:
+    brevo-api-key: ${BREVO_API_KEY:}
+    from-email: ${BREVO_FROM_EMAIL:}
+    from-name: ${BREVO_FROM_NAME:NexTrack}
   attachments:
     storage-type: ${NEXTRACK_ATTACHMENT_STORAGE_TYPE:local}
     storage-dir: ${NEXTRACK_ATTACHMENT_STORAGE_DIR:/tmp/nextrack-attachments}

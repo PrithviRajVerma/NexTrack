@@ -2,7 +2,7 @@ import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { MainLayout } from './layouts/MainLayout';
 import { AuthLayout } from './layouts/AuthLayout';
 import { KanbanBoard } from '@/features/board';
-import { LoginForm, OAuthCallback } from '@/features/auth';
+import { LoginForm, OAuthCallback, AcceptInvitePage } from '@/features/auth';
 import { ProjectDevelopmentView } from '@/features/development';
 import { BacklogPlanningView } from '@/features/backlog';
 import { ProjectSettingsView, GitHubIntegrationView } from '@/features/settings';
@@ -65,6 +65,10 @@ export const router = createBrowserRouter([
       {
         path: 'callback',
         element: <OAuthCallback />,
+      },
+      {
+        path: 'accept-invite',
+        element: <AcceptInvitePage />,
       },
     ],
   },

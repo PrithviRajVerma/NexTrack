@@ -7,7 +7,12 @@ import {
   CheckCircle, 
   Mail,
   Building2,
-  AlertCircle
+  AlertCircle,
+  Clock,
+  RefreshCw,
+  Trash2,
+  Copy,
+  Check
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useProject, projectStore } from '@/store/projectStore';
@@ -26,6 +31,22 @@ interface TeamMember {
   joinedAt: string;
   userDisplayName?: string;
   userEmail?: string;
+}
+
+interface PendingInvitation {
+  id: string;
+  workspaceId: string;
+  projectId?: string | null;
+  projectName?: string | null;
+  email: string;
+  workspaceRole: string;
+  projectRole?: string | null;
+  status: string;
+  invitedByName: string;
+  expiresAt: string;
+  createdAt: string;
+  emailSent?: boolean;
+  inviteUrl?: string | null;
 }
 
 export const ProjectSettingsView: React.FC = () => {
@@ -51,11 +72,18 @@ export const ProjectSettingsView: React.FC = () => {
 
   // Invite modal state
   const [isInviteOpen, setIsInviteOpen] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState('');
   const [selectedUserId, setSelectedUserId] = useState('');
-  const [customUserId, setCustomUserId] = useState('');
   const [inviteRole, setInviteRole] = useState<string>('CONTRIBUTOR');
   const [isInviting, setIsInviting] = useState(false);
-  const [inviteFeedback, setInviteFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [inviteFeedback, setInviteFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+    inviteUrl?: string | null;
+  } | null>(null);
+  const [copiedInviteLink, setCopiedInviteLink] = useState(false);
+  const [actioningInviteId, setActioningInviteId] = useState<string | null>(null);
+  const [inviteListError, setInviteListError] = useState<string | null>(null);
 
   // Query Project members
   const { data: projectMembers = [], isLoading: isLoadingProjectMembers, refetch: refetchProjectMembers } = useQuery<TeamMember[]>({
@@ -93,6 +121,20 @@ export const ProjectSettingsView: React.FC = () => {
     },
   });
 
+  // Query Pending Invitations
+  const { data: pendingInvitations = [], refetch: refetchInvitations } = useQuery<PendingInvitation[]>({
+    queryKey: ['workspace-invitations', currentWorkspace.id],
+    enabled: Boolean(currentWorkspace.id),
+    queryFn: async () => {
+      try {
+        const res = await apiClient.get<PendingInvitation[]>(`/workspaces/${currentWorkspace.id}/invitations`);
+        return res.data;
+      } catch {
+        return [];
+      }
+    },
+  });
+
   const handleSaveConfig = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentProject.id) return;
@@ -120,43 +162,92 @@ export const ProjectSettingsView: React.FC = () => {
     e.preventDefault();
     setIsInviting(true);
     setInviteFeedback(null);
-
-    const effectiveUserId = customUserId.trim() || selectedUserId;
-    if (!effectiveUserId) {
-      setInviteFeedback({ type: 'error', message: 'Please select or provide a valid user.' });
-      setIsInviting(false);
-      return;
-    }
+    setCopiedInviteLink(false);
 
     try {
-      if (memberScope === 'PROJECT') {
+      if (memberScope === 'PROJECT' && selectedUserId) {
         await apiClient.post(`/projects/${currentProject.id}/members`, {
-          userId: effectiveUserId,
+          userId: selectedUserId,
           role: inviteRole,
         });
         refetchProjectMembers();
         queryClient.invalidateQueries({ queryKey: ['project-members', currentProject.id] });
+        setInviteFeedback({ type: 'success', message: `Member added to ${currentProject.name}.` });
+        setSelectedUserId('');
       } else {
-        await apiClient.post(`/workspaces/${currentWorkspace.id}/members`, {
-          userId: effectiveUserId,
-          role: inviteRole,
-        });
+        const email = inviteEmail.trim();
+        if (!email) {
+          setInviteFeedback({ type: 'error', message: 'Enter an email address or select an existing member.' });
+          setIsInviting(false);
+          return;
+        }
+        const res = await apiClient.post<PendingInvitation>(
+          `/workspaces/${currentWorkspace.id}/invitations`,
+          memberScope === 'PROJECT'
+            ? {
+                email,
+                workspaceRole: 'MEMBER',
+                projectId: currentProject.id,
+                projectRole: inviteRole,
+              }
+            : {
+                email,
+                workspaceRole: inviteRole,
+              }
+        );
+        refetchProjectMembers();
         refetchWorkspaceMembers();
-        queryClient.invalidateQueries({ queryKey: ['workspace-members', currentWorkspace.id] });
+        refetchInvitations();
+        const data = res.data;
+        if (data.status === 'ACCEPTED') {
+          setInviteFeedback({
+            type: 'success',
+            message: `${email} was already in the workspace and has been added to ${currentProject.name}.`,
+          });
+        } else {
+          setInviteFeedback({
+            type: 'success',
+            message: data.emailSent
+              ? `Invitation email sent to ${email}.`
+              : `Invitation created for ${email}. Copy the invite link below to share:`,
+            inviteUrl: data.inviteUrl,
+          });
+        }
+        setInviteEmail('');
       }
-
-      setInviteFeedback({ type: 'success', message: 'Member successfully added to ' + (memberScope === 'PROJECT' ? 'Project' : 'Workspace') });
-      setTimeout(() => {
-        setIsInviteOpen(false);
-        setInviteFeedback(null);
-      }, 1500);
     } catch (err: any) {
       setInviteFeedback({
         type: 'error',
-        message: err.response?.data?.message || err.message || 'Failed to add member to ' + memberScope.toLowerCase(),
+        message: err.response?.data?.message || err.response?.data?.detail || err.message || 'Failed to send invitation.',
       });
     } finally {
       setIsInviting(false);
+    }
+  };
+
+  const handleResendInvitation = async (invitationId: string) => {
+    setActioningInviteId(invitationId);
+    setInviteListError(null);
+    try {
+      await apiClient.post(`/workspaces/${currentWorkspace.id}/invitations/${invitationId}/resend`);
+      refetchInvitations();
+    } catch (err: any) {
+      setInviteListError(err?.response?.data?.message || err?.message || 'Failed to resend invitation.');
+    } finally {
+      setActioningInviteId(null);
+    }
+  };
+
+  const handleRevokeInvitation = async (invitationId: string) => {
+    setActioningInviteId(invitationId);
+    setInviteListError(null);
+    try {
+      await apiClient.delete(`/workspaces/${currentWorkspace.id}/invitations/${invitationId}`);
+      refetchInvitations();
+    } catch (err: any) {
+      setInviteListError(err?.response?.data?.message || err?.message || 'Failed to revoke invitation.');
+    } finally {
+      setActioningInviteId(null);
     }
   };
 
@@ -300,11 +391,12 @@ export const ProjectSettingsView: React.FC = () => {
           </div>
 
           <button
+            disabled={memberScope === 'PROJECT' ? !currentProject.id : !currentWorkspace.id}
             onClick={() => {
               setInviteRole(memberScope === 'PROJECT' ? 'CONTRIBUTOR' : 'MEMBER');
               setIsInviteOpen(true);
             }}
-            className="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 text-white font-semibold text-xs shadow-xs flex items-center gap-1.5 transition-colors"
+            className="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 text-white font-semibold text-xs shadow-xs flex items-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <UserPlus className="w-3.5 h-3.5" />
             <span>Invite to {memberScope === 'PROJECT' ? 'Project' : 'Workspace'}</span>
@@ -364,60 +456,152 @@ export const ProjectSettingsView: React.FC = () => {
         )}
       </div>
 
+      {/* Pending Invitations */}
+      {pendingInvitations.length > 0 && (
+        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs">
+          <div className="px-5 py-3.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <Clock className="w-4 h-4 text-amber-500" />
+              <span>Pending Invitations ({pendingInvitations.length})</span>
+            </h2>
+            {inviteListError && (
+              <span className="text-xs text-rose-600 dark:text-rose-400 font-medium">
+                {inviteListError}
+              </span>
+            )}
+          </div>
+
+          <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+            {pendingInvitations.map((inv) => (
+              <div key={inv.id} className="p-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                    <span>{inv.email}</span>
+                    <span className="px-2 py-0.5 rounded font-mono font-bold text-[10px] bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                      PENDING
+                    </span>
+                    <span className="px-2 py-0.5 rounded font-mono font-bold text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                      {inv.projectRole || inv.workspaceRole}
+                    </span>
+                    {inv.projectName && (
+                      <span className="text-[11px] text-slate-400">in {inv.projectName}</span>
+                    )}
+                  </div>
+                  <div className="text-slate-400 text-[11px] mt-0.5">
+                    Invited by {inv.invitedByName} · Expires {formatDate(inv.expiresAt)}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={actioningInviteId === inv.id}
+                    onClick={() => handleResendInvitation(inv.id)}
+                    className="px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1 disabled:opacity-50"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    <span>Resend</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={actioningInviteId === inv.id}
+                    onClick={() => handleRevokeInvitation(inv.id)}
+                    className="px-2.5 py-1 rounded border border-rose-200 dark:border-rose-900/50 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center gap-1 disabled:opacity-50"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                    <span>Revoke</span>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Invite Member Modal */}
       <Modal
         isOpen={isInviteOpen}
         onClose={() => {
           setIsInviteOpen(false);
           setInviteFeedback(null);
+          setInviteEmail('');
+          setSelectedUserId('');
         }}
-        title={`Add Member to ${memberScope === 'PROJECT' ? currentProject.name : currentWorkspace.name}`}
+        title={`Invite Member to ${memberScope === 'PROJECT' ? currentProject.name : currentWorkspace.name}`}
       >
         <form onSubmit={handleInviteSubmit} className="space-y-4 text-xs">
           {inviteFeedback && (
-            <div className={`p-3 rounded-lg flex items-center gap-2 ${
+            <div className={`p-3 rounded-lg space-y-2 ${
               inviteFeedback.type === 'success' 
                 ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20' 
                 : 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/20'
             }`}>
-              {inviteFeedback.type === 'success' ? <CheckCircle className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
-              <span>{inviteFeedback.message}</span>
+              <div className="flex items-center gap-2">
+                {inviteFeedback.type === 'success' ? <CheckCircle className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
+                <span>{inviteFeedback.message}</span>
+              </div>
+              {inviteFeedback.inviteUrl && (
+                <div className="flex items-center gap-2 pt-1">
+                  <input
+                    type="text"
+                    readOnly
+                    value={inviteFeedback.inviteUrl}
+                    className="flex-1 px-2 py-1 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-[11px]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText(inviteFeedback.inviteUrl!);
+                      setCopiedInviteLink(true);
+                    }}
+                    className="px-2 py-1 rounded bg-brand-600 text-white font-semibold flex items-center gap-1 shrink-0"
+                  >
+                    {copiedInviteLink ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                    <span>{copiedInviteLink ? 'Copied' : 'Copy'}</span>
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
           <div>
             <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Select User from Directory
-            </label>
-            <select
-              value={selectedUserId}
-              onChange={(e) => {
-                setSelectedUserId(e.target.value);
-                setCustomUserId('');
-              }}
-              className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-brand-500"
-            >
-              <option value="">Select a workspace member...</option>
-              {workspaceMembers.map((m) => (
-                <option key={m.userId} value={m.userId}>
-                  {m.userDisplayName || m.userId} {m.userEmail ? `(${m.userEmail})` : ''}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Or Custom User UUID
+              Invite by Email Address
             </label>
             <input
-              type="text"
-              value={customUserId}
-              onChange={(e) => setCustomUserId(e.target.value)}
-              placeholder="e.g. 631ddacd-42e6-4d55-82fc-450ed3eb5749"
-              className="w-full font-mono text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              type="email"
+              value={inviteEmail}
+              onChange={(e) => {
+                setInviteEmail(e.target.value);
+                setSelectedUserId('');
+              }}
+              placeholder="teammate@company.com"
+              className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-brand-500"
             />
           </div>
+
+          {memberScope === 'PROJECT' && workspaceMembers.length > 0 && (
+            <div>
+              <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Or Add Existing Workspace Member Directly
+              </label>
+              <select
+                value={selectedUserId}
+                onChange={(e) => {
+                  setSelectedUserId(e.target.value);
+                  setInviteEmail('');
+                }}
+                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-brand-500"
+              >
+                <option value="">Select a workspace member...</option>
+                {workspaceMembers.map((m) => (
+                  <option key={m.userId} value={m.userId}>
+                    {m.userDisplayName || m.userId} {m.userEmail ? `(${m.userEmail})` : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div>
             <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
