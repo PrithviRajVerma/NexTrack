@@ -156,7 +156,7 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
       await boardApi.deleteComment(card.id, commentId);
       refetchComments();
       queryClient.invalidateQueries({ queryKey: ['issue-history', card.id] });
-      queryClient.invalidateQueries({ queryKey: ['board-view'] });
+      queryClient.invalidateQueries({ queryKey: ['board'] });
       onErrorToast('Comment Deleted', 'Comment was successfully removed.', 'success');
     } catch (err: any) {
       onErrorToast('Delete Failed', err.message || 'Could not delete comment', 'error');
@@ -222,7 +222,7 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
       setIsUploading(true);
       await boardApi.uploadAttachment(card.id, file);
       refetchAttachments();
-      queryClient.invalidateQueries({ queryKey: ['board-view'] });
+      queryClient.invalidateQueries({ queryKey: ['board'] });
       queryClient.invalidateQueries({ queryKey: ['issue-history', card.id] });
     } catch (err: any) {
       onErrorToast(
@@ -250,7 +250,7 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
     try {
       await boardApi.deleteAttachment(card.id, attachmentId);
       refetchAttachments();
-      queryClient.invalidateQueries({ queryKey: ['board-view'] });
+      queryClient.invalidateQueries({ queryKey: ['board'] });
       queryClient.invalidateQueries({ queryKey: ['issue-history', card.id] });
     } catch (err: any) {
       onErrorToast('Delete Failed', err.message || 'Failed to delete attachment', 'error');
@@ -788,7 +788,7 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
               issueKey={card.formattedKey}
               onErrorToast={onErrorToast}
               onLinksChanged={() => {
-                queryClient.invalidateQueries({ queryKey: ['board-view'] });
+                queryClient.invalidateQueries({ queryKey: ['board'] });
               }}
             />
           )}

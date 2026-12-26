@@ -142,6 +142,16 @@ export const ProjectDevelopmentView: React.FC<ProjectDevelopmentViewProps> = ({
     );
   };
 
+  if (!projectId) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[400px] p-6 text-center text-slate-400">
+        <FolderGit2 className="w-8 h-8 mb-2 opacity-60" />
+        <p className="text-sm font-medium text-slate-600 dark:text-slate-300">No project selected</p>
+        <p className="text-xs mt-1">Select or create a project to view code &amp; deployment telemetry.</p>
+      </div>
+    );
+  }
+
   if (isLoading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[400px] text-slate-400">
@@ -152,11 +162,11 @@ export const ProjectDevelopmentView: React.FC<ProjectDevelopmentViewProps> = ({
   }
 
   return (
-    <div className="space-y-6 animate-fade-in p-6 max-w-7xl mx-auto">
+    <div className="w-full min-w-0 space-y-6 animate-fade-in p-6">
       {/* View Header */}
-      <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
-        <div>
-          <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl font-bold text-slate-900 dark:text-white">
               Code & Repository Telemetry
             </h1>
@@ -172,7 +182,7 @@ export const ProjectDevelopmentView: React.FC<ProjectDevelopmentViewProps> = ({
         <button
           onClick={() => refetch()}
           disabled={isRefetching}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700/80 transition-colors shadow-sm"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700/80 transition-colors shadow-sm shrink-0"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${isRefetching ? 'animate-spin' : ''}`} />
           <span>Sync Telemetry</span>
@@ -180,7 +190,7 @@ export const ProjectDevelopmentView: React.FC<ProjectDevelopmentViewProps> = ({
       </div>
 
       {/* Metrics Row */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
         <div className="p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm">
           <div className="flex items-center gap-2 text-slate-400 mb-1">
             <FolderGit2 className="w-4 h-4 text-brand-500" />
@@ -303,24 +313,24 @@ export const ProjectDevelopmentView: React.FC<ProjectDevelopmentViewProps> = ({
 
         {repos.length === 0 ? (
           <div className="text-xs text-slate-400 py-3 text-center">
-            No repositories linked to this project yet. Connect a repository from Workspace Settings.
+            No repositories linked to {projectName} yet. Reference <span className="font-mono font-semibold text-slate-600 dark:text-slate-300">{projectKey}-123</span> in branches, commits, or PR titles to auto-track activity here.
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             {repos.map((r: ConnectedRepository) => (
               <div
                 key={r.id}
-                className="p-3.5 bg-slate-50/70 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/80 rounded-lg flex items-start justify-between"
+                className="min-w-0 p-3.5 bg-slate-50/70 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/80 rounded-lg flex items-start justify-between gap-2"
               >
-                <div className="space-y-1">
-                  <div className="flex items-center gap-1.5">
+                <div className="space-y-1 min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 min-w-0">
                     <span className="font-semibold text-xs text-slate-900 dark:text-white truncate">
                       {r.fullName}
                     </span>
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" title="Active" />
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block shrink-0" title="Active" />
                   </div>
-                  <div className="text-[11px] text-slate-400 flex items-center gap-2">
-                    <span className="font-mono bg-slate-200 dark:bg-slate-700 px-1.5 py-0.2 rounded text-[10px]">
+                  <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <span className="font-mono bg-slate-200 dark:bg-slate-700 px-1.5 py-0.2 rounded text-[10px] truncate max-w-[120px]">
                       {r.defaultBranch}
                     </span>
                     <span>•</span>
@@ -332,7 +342,7 @@ export const ProjectDevelopmentView: React.FC<ProjectDevelopmentViewProps> = ({
                   href={r.htmlUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1"
+                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 shrink-0"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
@@ -345,7 +355,7 @@ export const ProjectDevelopmentView: React.FC<ProjectDevelopmentViewProps> = ({
       {/* Grid: Recent Pull Requests & Recent Commits */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Recent Pull Requests */}
-        <div className="p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm space-y-4">
+        <div className="min-w-0 p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-2">
               <GitPullRequest className="w-4 h-4 text-purple-500" />
@@ -374,15 +384,22 @@ export const ProjectDevelopmentView: React.FC<ProjectDevelopmentViewProps> = ({
                         {pr.title}
                       </span>
                     </div>
-                    {pr.status === 'MERGED' ? (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 flex-shrink-0">
-                        Merged
-                      </span>
-                    ) : (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 flex-shrink-0">
-                        Open
-                      </span>
-                    )}
+                    <div className="flex items-center gap-2 shrink-0">
+                      {pr.linkedByName && (
+                        <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/20">
+                          {pr.linkedByName}
+                        </span>
+                      )}
+                      {pr.status === 'MERGED' ? (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 flex-shrink-0">
+                          Merged
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 flex-shrink-0">
+                          Open
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1">
                     <span className="font-mono truncate">
@@ -405,7 +422,7 @@ export const ProjectDevelopmentView: React.FC<ProjectDevelopmentViewProps> = ({
         </div>
 
         {/* Recent Commits */}
-        <div className="p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm space-y-4">
+        <div className="min-w-0 p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-2">
               <GitCommit className="w-4 h-4 text-blue-500" />
@@ -429,15 +446,22 @@ export const ProjectDevelopmentView: React.FC<ProjectDevelopmentViewProps> = ({
                     <span className="text-xs font-medium text-slate-800 dark:text-slate-100 truncate">
                       {c.message}
                     </span>
-                    <a
-                      href={c.commitUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="font-mono text-xs font-bold text-brand-600 dark:text-brand-400 hover:underline flex-shrink-0 inline-flex items-center gap-1"
-                    >
-                      <span>{c.commitSha.substring(0, 7)}</span>
-                      <ExternalLink className="w-3 h-3 text-slate-400" />
-                    </a>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {c.linkedByName && (
+                        <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/20">
+                          {c.linkedByName}
+                        </span>
+                      )}
+                      <a
+                        href={c.commitUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-mono text-xs font-bold text-brand-600 dark:text-brand-400 hover:underline flex-shrink-0 inline-flex items-center gap-1"
+                      >
+                        <span>{c.commitSha.substring(0, 7)}</span>
+                        <ExternalLink className="w-3 h-3 text-slate-400" />
+                      </a>
+                    </div>
                   </div>
                   <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1">
                     <span className="font-medium text-slate-600 dark:text-slate-300">
@@ -455,7 +479,7 @@ export const ProjectDevelopmentView: React.FC<ProjectDevelopmentViewProps> = ({
       {/* Grid: Recent Pipeline Runs & Deployments */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Recent CI/CD Pipeline Runs */}
-        <div className="p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm space-y-4">
+        <div className="min-w-0 p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-2">
               <PlayCircle className="w-4 h-4 text-blue-500" />
@@ -518,7 +542,7 @@ export const ProjectDevelopmentView: React.FC<ProjectDevelopmentViewProps> = ({
         </div>
 
         {/* Recent Deployments */}
-        <div className="p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm space-y-4">
+        <div className="min-w-0 p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-2">
               <Server className="w-4 h-4 text-purple-500" />
@@ -584,13 +608,18 @@ export const ProjectDevelopmentView: React.FC<ProjectDevelopmentViewProps> = ({
             {branches.map((b: LinkedBranch) => (
               <div
                 key={b.id}
-                className="p-3 bg-slate-50/60 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/60 rounded-lg flex items-center justify-between gap-2"
+                className="min-w-0 p-3 bg-slate-50/60 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/60 rounded-lg flex items-center justify-between gap-2"
               >
-                <div className="truncate space-y-0.5">
+                <div className="min-w-0 flex-1 truncate space-y-0.5">
                   <div className="flex items-center gap-2 truncate">
                     <span className="font-mono text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
                       {b.name}
                     </span>
+                    {b.linkedByName && (
+                      <span className="text-[10px] font-mono font-bold text-brand-600 dark:text-brand-400 bg-brand-500/10 px-1 rounded flex-shrink-0">
+                        {b.linkedByName}
+                      </span>
+                    )}
                     {b.lastCommitSha && (
                       <span className="text-[10px] font-mono text-slate-400 bg-slate-200 dark:bg-slate-700 px-1 rounded flex-shrink-0">
                         {b.lastCommitSha.substring(0, 7)}
