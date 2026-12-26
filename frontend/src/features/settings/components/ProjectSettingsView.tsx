@@ -7,12 +7,7 @@ import {
   CheckCircle, 
   Mail,
   Building2,
-  FolderGit2,
-  Link2,
-  Unlink,
-  AlertCircle,
-  ExternalLink,
-  ShieldCheck
+  AlertCircle
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useProject, projectStore } from '@/store/projectStore';
@@ -31,14 +26,6 @@ interface TeamMember {
   joinedAt: string;
   userDisplayName?: string;
   userEmail?: string;
-}
-
-interface OAuthIdentity {
-  id: string;
-  provider: string;
-  providerUserId: string;
-  providerEmail: string;
-  createdAt: string;
 }
 
 export const ProjectSettingsView: React.FC = () => {
@@ -70,9 +57,6 @@ export const ProjectSettingsView: React.FC = () => {
   const [isInviting, setIsInviting] = useState(false);
   const [inviteFeedback, setInviteFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  // Unlink identity state
-  const [unlinkingProvider, setUnlinkingProvider] = useState<string | null>(null);
-
   // Query Project members
   const { data: projectMembers = [], isLoading: isLoadingProjectMembers, refetch: refetchProjectMembers } = useQuery<TeamMember[]>({
     queryKey: ['project-members', currentProject.id],
@@ -103,19 +87,6 @@ export const ProjectSettingsView: React.FC = () => {
           userDisplayName: m.userDisplayName || `Member (${m.userId.substring(0, 8)})`,
           userEmail: m.userEmail || '',
         }));
-      } catch {
-        return [];
-      }
-    },
-  });
-
-  // Query OAuth2 Linked Identities
-  const { data: oauthIdentities = [], isLoading: isLoadingOAuth, refetch: refetchOAuth } = useQuery<OAuthIdentity[]>({
-    queryKey: ['oauth-identities'],
-    queryFn: async () => {
-      try {
-        const res = await apiClient.get<OAuthIdentity[]>('/auth/oauth2/identities');
-        return res.data;
       } catch {
         return [];
       }
@@ -186,19 +157,6 @@ export const ProjectSettingsView: React.FC = () => {
       });
     } finally {
       setIsInviting(false);
-    }
-  };
-
-  const handleUnlinkOAuth = async (provider: string) => {
-    try {
-      setUnlinkingProvider(provider);
-      await apiClient.delete(`/auth/oauth2/identities/${provider.toLowerCase()}`);
-      refetchOAuth();
-      queryClient.invalidateQueries({ queryKey: ['oauth-identities'] });
-    } catch (err: any) {
-      alert(`Failed to unlink ${provider}: ` + (err.message || 'Unknown error'));
-    } finally {
-      setUnlinkingProvider(null);
     }
   };
 
@@ -402,94 +360,6 @@ export const ProjectSettingsView: React.FC = () => {
                 No members found for this {memberScope.toLowerCase()}.
               </div>
             )}
-          </div>
-        )}
-      </div>
-
-      {/* Linked OAuth2 Accounts (ADR-03 Identity) */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs">
-        <div className="px-5 py-3.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div>
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-emerald-500" />
-              <span>Linked OAuth2 Single Sign-On Identities</span>
-            </h2>
-            <div className="text-[11px] text-slate-400 mt-0.5">
-              Secure OAuth2 authentication via GitHub and Google
-            </div>
-          </div>
-        </div>
-
-        {isLoadingOAuth ? (
-          <div className="py-8 text-center text-xs text-slate-400">Loading linked identities...</div>
-        ) : (
-          <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-            {oauthIdentities.length > 0 ? (
-              oauthIdentities.map((ident) => (
-                <div key={ident.id} className="p-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center font-bold text-slate-800 dark:text-slate-200">
-                      <Link2 className="w-4 h-4 text-brand-500" />
-                    </div>
-                    <div>
-                      <div className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                        <span>{ident.provider} Account</span>
-                        <span className="text-[10px] font-mono bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 px-1.5 py-0.2 rounded border border-emerald-500/20">
-                          LINKED
-                        </span>
-                      </div>
-                      <div className="text-slate-400 font-mono text-[11px] flex items-center gap-2 mt-0.5">
-                        <span>User ID: {ident.providerUserId}</span>
-                        {ident.providerEmail && (
-                          <>
-                            <span>•</span>
-                            <span>{ident.providerEmail}</span>
-                          </>
-                        )}
-                        <span>•</span>
-                        <span>Linked {formatDate(ident.createdAt)}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={unlinkingProvider === ident.provider}
-                    onClick={() => handleUnlinkOAuth(ident.provider)}
-                    className="px-2.5 py-1 rounded border border-rose-200 dark:border-rose-900/50 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50"
-                  >
-                    <Unlink className="w-3.5 h-3.5" />
-                    <span>{unlinkingProvider === ident.provider ? 'Unlinking...' : 'Unlink'}</span>
-                  </button>
-                </div>
-              ))
-            ) : (
-              <div className="p-6 text-center text-slate-400">
-                No external OAuth2 identities linked to this profile.
-              </div>
-            )}
-
-            <div className="p-4 bg-slate-50/50 dark:bg-slate-800/20 flex items-center justify-between">
-              <span className="text-xs text-slate-500 dark:text-slate-400">
-                Link additional external identity provider:
-              </span>
-              <div className="flex items-center gap-2">
-                <a
-                  href="/oauth2/authorization/github"
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5 transition-colors"
-                >
-                  <FolderGit2 className="w-3.5 h-3.5" />
-                  <span>Connect GitHub</span>
-                </a>
-                <a
-                  href="/oauth2/authorization/google"
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5 transition-colors"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  <span>Connect Google</span>
-                </a>
-              </div>
-            </div>
           </div>
         )}
       </div>
