@@ -28,6 +28,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.modulith.NamedInterface;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -363,6 +364,15 @@ public class IssueService {
     public Optional<UUID> findIssueIdByProjectAndNumber(UUID projectId, long issueNumber) {
         return issueRepository.findByProjectIdAndIssueNumber(projectId, issueNumber)
                 .map(Issue::getId);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<UUID, String> findIssueKeyMapByProjectId(UUID projectId, String projectKey) {
+        return issueRepository.findAllByProjectId(projectId).stream()
+                .collect(Collectors.toMap(
+                        Issue::getId,
+                        issue -> projectKey + "-" + issue.getIssueNumber()
+                ));
     }
 
     @Transactional(readOnly = true)

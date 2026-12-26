@@ -113,6 +113,15 @@ public class ProjectService {
     }
 
     @Transactional
+    public ProjectMembership addProjectMemberIfAbsent(UUID projectId, UUID targetUserId, String roleName) {
+        ProjectRole role = (roleName == null || roleName.isBlank())
+                ? ProjectRole.CONTRIBUTOR
+                : ProjectRole.valueOf(roleName.trim().toUpperCase());
+        return membershipRepository.findByProjectIdAndUserId(projectId, targetUserId)
+                .orElseGet(() -> membershipRepository.save(new ProjectMembership(projectId, targetUserId, role)));
+    }
+
+    @Transactional
     public Project archiveProject(UUID projectId, UUID requestingUserId) {
         assertUserIsProjectAdmin(projectId, requestingUserId);
         Project project = projectRepository.findById(projectId)
@@ -191,8 +200,29 @@ public class ProjectService {
     }
 
     @Transactional(readOnly = true)
+    public String getProjectName(UUID projectId) {
+        return projectRepository.findById(projectId)
+                .map(Project::getName)
+                .orElseThrow(() -> new IllegalArgumentException("Project not found"));
+    }
+
+    @Transactional(readOnly = true)
     public Project getProjectById(UUID projectId) {
         return projectRepository.findById(projectId)
+                .orElseThrow(() -> new IllegalArgumentException("Project not found"));
+    }
+
+    @Transactional(readOnly = true)
+    public List<UUID> listProjectIdsByWorkspace(UUID workspaceId) {
+        return projectRepository.findByWorkspaceId(workspaceId).stream()
+                .map(Project::getId)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public UUID getProjectWorkspaceId(UUID projectId) {
+        return projectRepository.findById(projectId)
+                .map(Project::getWorkspaceId)
                 .orElseThrow(() -> new IllegalArgumentException("Project not found"));
     }
 

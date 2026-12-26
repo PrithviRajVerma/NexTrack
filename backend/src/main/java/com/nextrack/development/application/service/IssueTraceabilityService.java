@@ -30,6 +30,7 @@ public class IssueTraceabilityService {
     private static final Logger log = LoggerFactory.getLogger(IssueTraceabilityService.class);
 
     private final ConnectedRepositoryRepository connectedRepositoryRepository;
+    private final IntegrationInstallationRepository integrationInstallationRepository;
     private final ProjectConnectedRepositoryRepository projectConnectedRepositoryRepository;
     private final DevelopmentBranchRepository branchRepository;
     private final DevelopmentCommitRepository commitRepository;
@@ -48,6 +49,7 @@ public class IssueTraceabilityService {
 
     public IssueTraceabilityService(
             ConnectedRepositoryRepository connectedRepositoryRepository,
+            IntegrationInstallationRepository integrationInstallationRepository,
             ProjectConnectedRepositoryRepository projectConnectedRepositoryRepository,
             DevelopmentBranchRepository branchRepository,
             DevelopmentCommitRepository commitRepository,
@@ -65,6 +67,7 @@ public class IssueTraceabilityService {
             AuditService auditService
     ) {
         this.connectedRepositoryRepository = connectedRepositoryRepository;
+        this.integrationInstallationRepository = integrationInstallationRepository;
         this.projectConnectedRepositoryRepository = projectConnectedRepositoryRepository;
         this.branchRepository = branchRepository;
         this.commitRepository = commitRepository;
@@ -554,15 +557,85 @@ public class IssueTraceabilityService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to project");
         }
 
-        List<UUID> repoIds = getProjectConnectedRepoIds(projectId);
-        if (repoIds.isEmpty()) {
+        String projectKey = projectService.getProjectKey(projectId);
+        Map<UUID, String> issueKeysById = issueService.findIssueKeyMapByProjectId(projectId, projectKey);
+        Set<UUID> explicitRepoIds = new LinkedHashSet<>(
+                projectConnectedRepositoryRepository.findAllByProjectId(projectId).stream()
+                        .map(ProjectConnectedRepository::getRepositoryId)
+                        .toList()
+        );
+
+        if (issueKeysById.isEmpty() && explicitRepoIds.isEmpty()) {
             return new ProjectDevelopmentOverviewResponse(
                     List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
                     new DevelopmentSummary(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
             );
         }
 
-        List<ConnectedRepository> repos = connectedRepositoryRepository.findAllById(repoIds);
+        Set<UUID> projectIssueIds = issueKeysById.keySet();
+
+        // Collect issue-linked artifact IDs & their primary issue key for this project
+        Map<UUID, String> commitIssueKey = new LinkedHashMap<>();
+        if (!projectIssueIds.isEmpty()) {
+            issueCommitRepository.findAllByIssueIdIn(projectIssueIds)
+                    .forEach(l -> commitIssueKey.putIfAbsent(l.getCommitId(), issueKeysById.get(l.getIssueId())));
+        }
+        Map<UUID, String> prIssueKey = new LinkedHashMap<>();
+        if (!projectIssueIds.isEmpty()) {
+            issuePullRequestRepository.findAllByIssueIdIn(projectIssueIds)
+                    .forEach(l -> prIssueKey.putIfAbsent(l.getPullRequestId(), issueKeysById.get(l.getIssueId())));
+        }
+        Map<UUID, String> branchIssueKey = new LinkedHashMap<>();
+        if (!projectIssueIds.isEmpty()) {
+            issueBranchRepository.findAllByIssueIdIn(projectIssueIds)
+                    .forEach(l -> branchIssueKey.putIfAbsent(l.getBranchId(), issueKeysById.get(l.getIssueId())));
+        }
+        Set<UUID> buildIds = new LinkedHashSet<>();
+        if (!projectIssueIds.isEmpty()) {
+            issueBuildRepository.findAllByIssueIdIn(projectIssueIds)
+                    .forEach(l -> buildIds.add(l.getBuildId()));
+        }
+        Set<UUID> deploymentIds = new LinkedHashSet<>();
+        if (!projectIssueIds.isEmpty()) {
+            issueDeploymentRepository.findAllByIssueIdIn(projectIssueIds)
+                    .forEach(l -> deploymentIds.add(l.getDeploymentId()));
+        }
+
+        List<DevelopmentCommit> allLinkedCommits = commitIssueKey.isEmpty()
+                ? List.of()
+                : commitRepository.findAllById(commitIssueKey.keySet()).stream()
+                        .sorted(Comparator.comparing(DevelopmentCommit::getCommittedAt, Comparator.nullsLast(Comparator.reverseOrder())))
+                        .toList();
+        List<PullRequest> allLinkedPRs = prIssueKey.isEmpty()
+                ? List.of()
+                : pullRequestRepository.findAllById(prIssueKey.keySet()).stream()
+                        .sorted(Comparator.comparing(PullRequest::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
+                        .toList();
+        List<DevelopmentBranch> allLinkedBranches = branchIssueKey.isEmpty()
+                ? List.of()
+                : branchRepository.findAllById(branchIssueKey.keySet());
+        List<Build> allLinkedBuilds = buildIds.isEmpty()
+                ? List.of()
+                : buildRepository.findAllById(buildIds).stream()
+                        .sorted(Comparator.comparing(Build::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
+                        .toList();
+        List<Deployment> allLinkedDeployments = deploymentIds.isEmpty()
+                ? List.of()
+                : deploymentRepository.findAllById(deploymentIds).stream()
+                        .sorted(Comparator.comparing(Deployment::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
+                        .toList();
+
+        // Derive repositories participating in this project's issue-linked telemetry + explicit links
+        Set<UUID> activeRepoIds = new LinkedHashSet<>(explicitRepoIds);
+        allLinkedCommits.forEach(c -> activeRepoIds.add(c.getRepositoryId()));
+        allLinkedPRs.forEach(pr -> activeRepoIds.add(pr.getRepositoryId()));
+        allLinkedBranches.forEach(b -> activeRepoIds.add(b.getRepositoryId()));
+        allLinkedBuilds.forEach(b -> activeRepoIds.add(b.getRepositoryId()));
+        allLinkedDeployments.forEach(d -> activeRepoIds.add(d.getRepositoryId()));
+
+        List<ConnectedRepository> repos = activeRepoIds.isEmpty()
+                ? List.of()
+                : connectedRepositoryRepository.findAllById(activeRepoIds);
         Map<UUID, String> repoNames = repos.stream()
                 .collect(Collectors.toMap(ConnectedRepository::getId, ConnectedRepository::getFullName));
 
@@ -574,84 +647,71 @@ public class IssueTraceabilityService {
                 ))
                 .toList();
 
-        List<LinkedCommitResponse> recentCommits = commitRepository
-                .findAllByRepositoryIdInOrderByCommittedAtDesc(repoIds, PageRequest.of(0, 20))
-                .stream()
+        List<LinkedCommitResponse> recentCommits = allLinkedCommits.stream()
+                .limit(20)
                 .map(c -> new LinkedCommitResponse(
                         c.getId(), c.getId(), c.getCommitSha(), c.getMessage(),
                         c.getAuthorName(), c.getAuthorEmail(), c.getCommitUrl(), c.getCommittedAt(),
                         c.getRepositoryId(), repoNames.getOrDefault(c.getRepositoryId(), "Repository"),
-                        "CONNECTED", c.getCreatedAt(), null
+                        "AUTO_EXTRACTED", c.getCreatedAt(), commitIssueKey.get(c.getId())
                 ))
                 .toList();
 
-        List<LinkedPullRequestResponse> recentPRs = pullRequestRepository
-                .findAllByRepositoryIdInOrderByCreatedAtDesc(repoIds, PageRequest.of(0, 20))
-                .stream()
+        List<LinkedPullRequestResponse> recentPRs = allLinkedPRs.stream()
+                .limit(20)
                 .map(pr -> new LinkedPullRequestResponse(
                         pr.getId(), pr.getId(), pr.getProviderPrId(), pr.getPrNumber(),
                         pr.getTitle(), pr.getDescription(), pr.getSourceBranch(), pr.getTargetBranch(),
                         pr.getPrUrl(), pr.getStatus(), pr.getReviewStatus(), pr.isDraft(), pr.getMergedAt(),
                         pr.getRepositoryId(), repoNames.getOrDefault(pr.getRepositoryId(), "Repository"),
-                        "CONNECTED", pr.getCreatedAt(), null
+                        "AUTO_EXTRACTED", pr.getCreatedAt(), prIssueKey.get(pr.getId())
                 ))
                 .toList();
 
-        List<LinkedBranchResponse> recentBranches = branchRepository
-                .findAllByRepositoryIdIn(repoIds)
-                .stream()
+        List<LinkedBranchResponse> recentBranches = allLinkedBranches.stream()
                 .limit(20)
                 .map(b -> new LinkedBranchResponse(
                         b.getId(), b.getId(), b.getName(), b.getLastCommitSha(),
                         b.getRepositoryId(), repoNames.getOrDefault(b.getRepositoryId(), "Repository"),
-                        "CONNECTED", b.getCreatedAt(), null
+                        "AUTO_EXTRACTED", b.getCreatedAt(), branchIssueKey.get(b.getId())
                 ))
                 .toList();
 
-        List<LinkedBuildResponse> recentBuilds = buildRepository
-                .findAllByRepositoryIdInOrderByCreatedAtDesc(repoIds, PageRequest.of(0, 20))
-                .stream()
+        List<LinkedBuildResponse> recentBuilds = allLinkedBuilds.stream()
+                .limit(20)
                 .map(b -> new LinkedBuildResponse(
                         b.getId(), b.getId(), b.getExternalBuildId(), b.getBuildNumber(),
                         b.getPipelineName(), b.getCommitSha(), b.getBranchName(),
                         b.getStatus(), b.getBuildUrl(), b.getStartedAt(), b.getCompletedAt(),
                         b.getDurationSeconds(), b.getRepositoryId(),
                         repoNames.getOrDefault(b.getRepositoryId(), "Repository"),
-                        "CONNECTED", b.getCreatedAt()
+                        "AUTO_EXTRACTED", b.getCreatedAt()
                 ))
                 .toList();
 
-        List<LinkedDeploymentResponse> recentDeployments = deploymentRepository
-                .findAllByRepositoryIdInOrderByCreatedAtDesc(repoIds, PageRequest.of(0, 20))
-                .stream()
+        List<LinkedDeploymentResponse> recentDeployments = allLinkedDeployments.stream()
+                .limit(20)
                 .map(d -> new LinkedDeploymentResponse(
                         d.getId(), d.getId(), d.getExternalDeploymentId(), d.getEnvironment(),
                         d.getCommitSha(), d.getStatus(), d.getDeploymentUrl(), d.getDeployedBy(),
                         d.getStartedAt(), d.getCompletedAt(), d.getRepositoryId(),
                         repoNames.getOrDefault(d.getRepositoryId(), "Repository"),
-                        "CONNECTED", d.getCreatedAt()
+                        "AUTO_EXTRACTED", d.getCreatedAt()
                 ))
                 .toList();
 
-        long openPRs = pullRequestRepository.countByRepositoryIdInAndStatus(repoIds, "OPEN");
-        long mergedPRs = pullRequestRepository.countByRepositoryIdInAndStatus(repoIds, "MERGED");
-        long totalBuilds = buildRepository.countByRepositoryIdInAndStatus(repoIds, "SUCCESS")
-                + buildRepository.countByRepositoryIdInAndStatus(repoIds, "FAILED")
-                + buildRepository.countByRepositoryIdInAndStatus(repoIds, "IN_PROGRESS")
-                + buildRepository.countByRepositoryIdInAndStatus(repoIds, "QUEUED")
-                + buildRepository.countByRepositoryIdInAndStatus(repoIds, "CANCELLED");
-        long successBuilds = buildRepository.countByRepositoryIdInAndStatus(repoIds, "SUCCESS");
-        long failedBuilds = buildRepository.countByRepositoryIdInAndStatus(repoIds, "FAILED");
-        long totalDeployments = deploymentRepository.countByRepositoryIdInAndStatus(repoIds, "SUCCESS")
-                + deploymentRepository.countByRepositoryIdInAndStatus(repoIds, "FAILED")
-                + deploymentRepository.countByRepositoryIdInAndStatus(repoIds, "IN_PROGRESS")
-                + deploymentRepository.countByRepositoryIdInAndStatus(repoIds, "QUEUED");
+        long openPRs = allLinkedPRs.stream().filter(pr -> "OPEN".equalsIgnoreCase(pr.getStatus())).count();
+        long mergedPRs = allLinkedPRs.stream().filter(pr -> "MERGED".equalsIgnoreCase(pr.getStatus())).count();
+        long totalBuilds = allLinkedBuilds.size();
+        long successBuilds = allLinkedBuilds.stream().filter(b -> "SUCCESS".equalsIgnoreCase(b.getStatus())).count();
+        long failedBuilds = allLinkedBuilds.stream().filter(b -> "FAILED".equalsIgnoreCase(b.getStatus())).count();
+        long totalDeployments = allLinkedDeployments.size();
 
         DevelopmentSummary summary = new DevelopmentSummary(
                 repos.size(),
-                recentBranches.size(),
-                recentCommits.size(),
-                recentPRs.size(),
+                allLinkedBranches.size(),
+                allLinkedCommits.size(),
+                allLinkedPRs.size(),
                 (int) openPRs,
                 (int) mergedPRs,
                 (int) totalBuilds,
@@ -900,15 +960,29 @@ public class IssueTraceabilityService {
     }
 
     private List<UUID> getProjectConnectedRepoIds(UUID projectId) {
-        return projectConnectedRepositoryRepository.findAllByProjectId(projectId).stream()
-                .map(ProjectConnectedRepository::getRepositoryId)
-                .toList();
+        Set<UUID> repoIds = new LinkedHashSet<>(
+                projectConnectedRepositoryRepository.findAllByProjectId(projectId).stream()
+                        .map(ProjectConnectedRepository::getRepositoryId)
+                        .toList()
+        );
+        UUID workspaceId = projectService.getProjectWorkspaceId(projectId);
+        integrationInstallationRepository.findAllByWorkspaceId(workspaceId).forEach(inst ->
+                connectedRepositoryRepository.findAllByInstallationId(inst.getId())
+                        .forEach(r -> repoIds.add(r.getId()))
+        );
+        return new ArrayList<>(repoIds);
     }
 
     private List<UUID> getRepoConnectedProjectIds(UUID repoId) {
-        return projectConnectedRepositoryRepository.findAllByRepositoryId(repoId).stream()
-                .map(ProjectConnectedRepository::getProjectId)
-                .toList();
+        Set<UUID> projectIds = new LinkedHashSet<>(
+                projectConnectedRepositoryRepository.findAllByRepositoryId(repoId).stream()
+                        .map(ProjectConnectedRepository::getProjectId)
+                        .toList()
+        );
+        connectedRepositoryRepository.findById(repoId)
+                .flatMap(repo -> integrationInstallationRepository.findById(repo.getInstallationId()))
+                .ifPresent(inst -> projectIds.addAll(projectService.listProjectIdsByWorkspace(inst.getWorkspaceId())));
+        return new ArrayList<>(projectIds);
     }
 
     private DevelopmentBranch resolveBranch(ManualLinkRequest request, List<UUID> connectedRepoIds) {
