@@ -4,10 +4,6 @@ import {
   GitFork,
   CheckCircle2,
   ExternalLink,
-  Copy,
-  Check,
-  Radio,
-  Cpu,
   Activity,
   RefreshCw,
   FolderGit2,
@@ -70,7 +66,6 @@ export const GitHubIntegrationView: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const processedCallbackRef = useRef<string | null>(null);
 
-  const [copiedEndpoint, setCopiedEndpoint] = useState(false);
   const [statusBanner, setStatusBanner] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [syncingInstallationId, setSyncingInstallationId] = useState<string | null>(null);
   const [selectedInstallationId, setSelectedInstallationId] = useState<string>('');
@@ -167,8 +162,6 @@ export const GitHubIntegrationView: React.FC = () => {
     },
   });
 
-  const webhookEndpointUrl = `${window.location.origin}/api/v1/integrations/github/webhooks`;
-
   useEffect(() => {
     const rawInstallationId = searchParams.get('installation_id');
     if (!rawInstallationId || processedCallbackRef.current === rawInstallationId) {
@@ -221,12 +214,6 @@ export const GitHubIntegrationView: React.FC = () => {
         setSearchParams(nextParams, { replace: true });
       });
   }, [searchParams, setSearchParams, currentWorkspace.id, currentProject.id, queryClient]);
-
-  const copyEndpointToClipboard = () => {
-    navigator.clipboard.writeText(webhookEndpointUrl);
-    setCopiedEndpoint(true);
-    setTimeout(() => setCopiedEndpoint(false), 2000);
-  };
 
   const handleRegisterInstallation = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -387,7 +374,7 @@ export const GitHubIntegrationView: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-xl border border-[#D0D6E0] dark:border-slate-800 shadow-[0_1px_3px_rgba(15,16,17,0.05)] dark:shadow-xs">
         <div>
           <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <span>GitHub App Integration & Webhook Ingestion</span>
+            <span>GitHub Integration</span>
             {installations.length > 0 ? (
               <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-mono font-bold border border-emerald-500/20 flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -400,7 +387,7 @@ export const GitHubIntegrationView: React.FC = () => {
             )}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            HMAC raw-byte verification, transactional inbox worker, and lease ownership engine.
+            Connect your GitHub repositories to link pull requests, commits, and deployments to issues.
           </p>
         </div>
 
@@ -478,17 +465,14 @@ export const GitHubIntegrationView: React.FC = () => {
         </div>
       )}
 
-      {/* Installation Specs & Endpoint Info */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+      {/* Connected GitHub Accounts */}
+      <div className="text-xs">
         {/* Installation */}
         <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2 shadow-xs">
           <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
             <span className="flex items-center gap-1.5">
               <GitFork className="w-3.5 h-3.5 text-brand-500" />
               <span>GitHub Accounts ({installations.length})</span>
-            </span>
-            <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400">
-              {githubConfig?.appConfigured ? 'RS256 Ready' : 'Key Unset'}
             </span>
           </div>
           {installations.length > 0 ? (
@@ -541,49 +525,6 @@ export const GitHubIntegrationView: React.FC = () => {
               </div>
             </>
           )}
-        </div>
-
-        {/* Target Ingestion Endpoint */}
-        <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2 shadow-xs">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-            <Radio className="w-3.5 h-3.5 text-emerald-500" />
-            <span>Target Webhook Endpoint</span>
-          </div>
-          <div className="flex items-center justify-between gap-1">
-            <span className="font-mono text-xs font-bold text-brand-600 dark:text-brand-400 truncate">
-              /api/v1/integrations/github/webhooks
-            </span>
-            <button
-              onClick={copyEndpointToClipboard}
-              className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-              title="Copy URL"
-            >
-              {copiedEndpoint ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-            </button>
-          </div>
-          <div className="text-slate-500 dark:text-slate-400">
-            Raw Byte HMAC-SHA256 signature verification
-          </div>
-          <div className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 pt-1 border-t border-slate-100 dark:border-slate-800">
-            Header: X-Hub-Signature-256
-          </div>
-        </div>
-
-        {/* Worker Lease Engine */}
-        <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2 shadow-xs">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-            <Cpu className="w-3.5 h-3.5 text-purple-500" />
-            <span>Worker Lease Engine</span>
-          </div>
-          <div className="font-mono text-xs font-bold text-slate-900 dark:text-white">
-            2-Phase Distributed ShedLock Polling
-          </div>
-          <div className="text-slate-500 dark:text-slate-400">
-            SELECT ... FOR UPDATE SKIP LOCKED batch claims
-          </div>
-          <div className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 pt-1 border-t border-slate-100 dark:border-slate-800">
-            Deduplication: uq_webhook_provider_delivery
-          </div>
         </div>
       </div>
 
@@ -659,9 +600,9 @@ export const GitHubIntegrationView: React.FC = () => {
           <div className="flex items-center gap-3">
             <Activity className="w-4 h-4 text-emerald-500" />
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-              Webhook Inbox Events (<code className="font-mono text-xs">webhook_inbox_events</code>)
+              Recent Sync Activity
             </h2>
-            <span className="text-[11px] font-mono text-slate-400">Persisted Ingestion Log</span>
+            <span className="text-[11px] font-mono text-slate-400">GitHub Event Log</span>
           </div>
           <button
             onClick={() => refetchEvents()}
