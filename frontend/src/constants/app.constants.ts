@@ -3,9 +3,9 @@ export const APP_CONSTANTS = {
 } as const;
 
 export const COLUMN_DEFINITIONS = [
-  { status: 'BACKLOG', title: 'Backlog', dotColor: 'bg-slate-400 dark:bg-slate-500' },
-  { status: 'TO_DO', title: 'To Do', dotColor: 'bg-blue-500' },
-  { status: 'IN_PROGRESS', title: 'In Progress', dotColor: 'bg-amber-500 animate-pulse' },
-  { status: 'IN_REVIEW', title: 'In Review', dotColor: 'bg-purple-500' },
-  { status: 'DONE', title: 'Done', dotColor: 'bg-emerald-500' },
+  { status: 'BACKLOG', title: 'Backlog', dotColor: 'bg-[#64748B]' },
+  { status: 'TO_DO', title: 'To do', dotColor: 'bg-[#3B82F6]' },
+  { status: 'IN_PROGRESS', title: 'In progress', dotColor: 'bg-[#D18616]' },
+  { status: 'IN_REVIEW', title: 'In review', dotColor: 'bg-[#A855F7]' },
+  { status: 'DONE', title: 'Done', dotColor: 'bg-[#10B981]' },
 ] as const;

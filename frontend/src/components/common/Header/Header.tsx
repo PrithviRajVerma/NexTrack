@@ -21,10 +21,7 @@ import {
   Camera,
   ShieldCheck
 } from 'lucide-react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiClient } from '@/lib/axios';
-import { ENDPOINTS } from '@/services/api/endpoints';
-import { HealthResponse } from '@/types/api';
+import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { NotificationDrawer, useNotifications } from '@/features/notification';
 import { useProject, projectStore } from '@/store/projectStore';
@@ -133,17 +130,6 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
   const { data: notificationData } = useNotifications(0, 1);
   const unreadCount = notificationData?.unreadCount ?? 0;
 
-  // Health Query to verify backend connection
-  const { data: health, isLoading } = useQuery<HealthResponse>({
-    queryKey: ['backend-health'],
-    queryFn: async () => {
-      const res = await apiClient.get<HealthResponse>(ENDPOINTS.HEALTH, { baseURL: '' });
-      return res.data;
-    },
-    retry: 1,
-    refetchInterval: 10000,
-  });
-
   const invalidateProjectQueries = () => {
     queryClient.invalidateQueries({ queryKey: ['board'] });
     queryClient.invalidateQueries({ queryKey: ['project-development-overview'] });
@@ -235,8 +221,8 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
 
   return (
     <>
-    <header className="border-b border-[#D0D6E0] dark:border-slate-800/80 bg-white/95 dark:bg-slate-900/60 backdrop-blur sticky top-0 z-50 px-6 py-3 flex items-center justify-between shadow-[0_1px_2px_rgba(15,16,17,0.04)] dark:shadow-none">
-      <div className="flex items-center gap-4">
+    <header className="h-14 border-b border-[#D0D6E0] dark:border-slate-800/80 bg-white/95 dark:bg-slate-900/60 backdrop-blur sticky top-0 z-50 px-4 sm:px-6 flex items-center justify-between shadow-[0_1px_2px_rgba(15,16,17,0.04)] dark:shadow-none shrink-0">
+      <div className="flex items-center gap-3 min-w-0">
         {/* Mobile Menu Toggle Button */}
         <button
           onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
@@ -269,12 +255,12 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
                 setIsWorkspaceMenuOpen(!isWorkspaceMenuOpen);
                 setIsProjectMenuOpen(false);
               }}
-              className="flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium transition-colors"
+              className="h-8 flex items-center gap-1.5 px-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium transition-colors"
               title="Switch Workspace"
             >
-              <Building2 className="w-3.5 h-3.5 text-slate-400" />
-              <span>{currentWorkspace.name}</span>
-              <ChevronDown className="w-3 h-3 text-slate-400" />
+              <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              <span className="truncate max-w-[140px]">{currentWorkspace.name}</span>
+              <ChevronDown className="w-3 h-3 text-slate-400 shrink-0" />
             </button>
 
             {isWorkspaceMenuOpen && (
@@ -322,14 +308,14 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
                 setIsProjectMenuOpen(!isProjectMenuOpen);
                 setIsWorkspaceMenuOpen(false);
               }}
-              className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-900 dark:text-slate-100 font-semibold transition-colors"
+              className="h-8 flex items-center gap-1.5 px-2.5 rounded-lg bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-900 dark:text-slate-100 font-semibold transition-colors"
               title="Switch Project"
             >
-              <span className="font-mono text-[10px] text-brand-600 dark:text-brand-400 bg-brand-500/10 px-1.5 py-0.5 rounded font-bold">
+              <span className="font-mono text-[10px] text-brand-600 dark:text-brand-400 bg-brand-500/10 px-1.5 py-0.5 rounded font-bold shrink-0">
                 {currentProject.projectKey}
               </span>
-              <span>{currentProject.name}</span>
-              <ChevronDown className="w-3 h-3 text-slate-400" />
+              <span className="truncate max-w-[140px]">{currentProject.name}</span>
+              <ChevronDown className="w-3 h-3 text-slate-400 shrink-0" />
             </button>
 
             {isProjectMenuOpen && (
@@ -372,68 +358,14 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
           </div>
         </div>
 
-        <div className="h-4 w-px bg-slate-200 dark:bg-slate-800 hidden md:block" />
-
-        {/* Navigation Quick Tabs */}
-        <nav className="flex items-center gap-1 text-xs">
-          <button
-            onClick={() => navigate('/')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-colors ${
-              location.pathname === '/' || location.pathname.startsWith('/board')
-                ? 'bg-brand-500/10 text-brand-600 dark:text-brand-400 font-bold border border-brand-500/20'
-                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
-          >
-            <Kanban className="w-3.5 h-3.5" />
-            <span>Board</span>
-          </button>
-
-          <button
-            onClick={() => navigate('/backlog')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-colors ${
-              location.pathname === '/backlog'
-                ? 'bg-brand-500/10 text-brand-600 dark:text-brand-400 font-bold border border-brand-500/20'
-                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
-          >
-            <ListTodo className="w-3.5 h-3.5" />
-            <span>Backlog</span>
-          </button>
-
-          <button
-            onClick={() => navigate('/development')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-colors ${
-              location.pathname === '/development'
-                ? 'bg-brand-500/10 text-brand-600 dark:text-brand-400 font-bold border border-brand-500/20'
-                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
-          >
-            <FolderGit2 className="w-3.5 h-3.5" />
-            <span>Development</span>
-          </button>
-        </nav>
       </div>
 
-      {/* Right Header Status & Controls */}
-      <div className="flex items-center gap-3">
-        {/* Backend Status Badge */}
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border bg-white dark:bg-slate-900/80 border-[#D0D6E0] dark:border-slate-800 shadow-[0_1px_2px_rgba(15,16,17,0.03)] dark:shadow-none">
-          <span 
-            className={`w-2 h-2 rounded-full ${
-              isLoading 
-                ? 'bg-amber-400 animate-pulse' 
-                : (health?.status === 'UP' ? 'bg-emerald-400 shadow-sm shadow-emerald-400/50' : 'bg-rose-400')
-            }`} 
-          />
-          <span className="text-slate-600 dark:text-slate-300 font-mono text-[11px]">
-            {isLoading ? 'Checking...' : (health?.status === 'UP' ? 'LIVE' : 'OFFLINE')}
-          </span>
-        </div>
-
+      {/* Right Header Controls */}
+      <div className="flex items-center gap-2.5 shrink-0">
         {/* Notifications Button */}
         <button
           onClick={() => setIsNotificationOpen(true)}
-          className="relative p-2 rounded-lg border border-[#D0D6E0] hover:border-[#BAC2DE] dark:border-slate-800 bg-white dark:bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800/60 shadow-[0_1px_2px_rgba(15,16,17,0.04)] dark:shadow-none transition-colors"
+          className="relative w-8 h-8 flex items-center justify-center rounded-lg border border-[#D0D6E0] hover:border-[#BAC2DE] dark:border-slate-800 bg-white dark:bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800/60 shadow-[0_1px_2px_rgba(15,16,17,0.04)] dark:shadow-none transition-colors"
           title="Notifications"
           aria-label="Notifications"
         >
@@ -448,7 +380,7 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
         {/* Theme Toggle Button */}
         <button
           onClick={onToggleTheme}
-          className="p-2 rounded-lg border border-[#D0D6E0] hover:border-[#BAC2DE] dark:border-slate-800 bg-white dark:bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800/60 shadow-[0_1px_2px_rgba(15,16,17,0.04)] dark:shadow-none transition-colors"
+          className="w-8 h-8 flex items-center justify-center rounded-lg border border-[#D0D6E0] hover:border-[#BAC2DE] dark:border-slate-800 bg-white dark:bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800/60 shadow-[0_1px_2px_rgba(15,16,17,0.04)] dark:shadow-none transition-colors"
           title="Toggle Theme"
         >
           {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-700" />}
@@ -489,9 +421,6 @@ export const Header: React.FC<HeaderProps> = ({ isDark, onToggleTheme }) => {
                 </div>
                 <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                   {user?.email || ''}
-                </div>
-                <div className="mt-1 inline-block text-[9px] font-mono font-bold bg-brand-500/10 text-brand-600 dark:text-brand-400 px-1.5 py-0.2 rounded">
-                  WORKSPACE_ADMIN
                 </div>
               </div>
 

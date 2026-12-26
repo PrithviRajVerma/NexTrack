@@ -8,6 +8,7 @@ export function useBoard(projectId: string) {
   const boardQuery = useQuery<BoardView>({
     queryKey: ['board', projectId],
     queryFn: () => boardApi.fetchBoardView(projectId),
+    enabled: Boolean(projectId),
     staleTime: 5000,
   });
 
