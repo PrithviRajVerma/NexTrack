@@ -52,3 +52,7 @@ ui-linear-dark/
 **/.impeccable/live/pending-manual-edits.json
 **/.impeccable/live/deferred-svelte-component-accepts.json
 **/.impeccable/live/*.png
+
+# Markdown files (keep locally only, except README.md)
+*.md
+!README.md
