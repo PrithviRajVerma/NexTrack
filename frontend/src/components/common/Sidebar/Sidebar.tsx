@@ -328,9 +328,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onCloseMob
 
       {/* Navigation */}
       <nav aria-label="Project" className="flex flex-col gap-0.5 flex-1 min-h-0 overflow-y-auto">
-        <div className="px-2.5 pb-1.5 text-xs font-semibold text-slate-500 dark:text-[#8C96A8]">
-          Views
-        </div>
         {primaryLinks.map((link) => {
           const isActive =
             link.path === '/'
