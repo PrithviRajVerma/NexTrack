@@ -4,11 +4,15 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nextrack.identity.api.dto.request.LoginRequest;
 import com.nextrack.identity.api.dto.request.RegisterRequest;
 import com.nextrack.identity.api.dto.response.AuthResponse;
+import com.nextrack.project.api.dto.request.AddProjectMemberRequest;
 import com.nextrack.project.api.dto.request.CreateProjectRequest;
+import com.nextrack.project.api.dto.request.UpdateProjectMemberRoleRequest;
 import com.nextrack.project.api.dto.response.ProjectResponse;
 import com.nextrack.project.domain.entity.ProjectRole;
 import com.nextrack.project.domain.repository.ProjectIssueCounterRepository;
+import com.nextrack.workspace.api.dto.request.AddMemberRequest;
 import com.nextrack.workspace.api.dto.request.CreateWorkspaceRequest;
+import com.nextrack.workspace.api.dto.request.UpdateWorkspaceMemberRoleRequest;
 import com.nextrack.workspace.api.dto.response.WorkspaceResponse;
 import com.nextrack.workspace.domain.entity.WorkspaceRole;
 import org.junit.jupiter.api.Test;
@@ -28,7 +32,9 @@ import jakarta.servlet.http.Cookie;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -195,5 +201,100 @@ class AuthAndWorkspaceIntegrationTests {
                         .content(objectMapper.writeValueAsString(projReq)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Project key 'NT' already exists in this workspace"));
+    }
+
+    @Test
+    void shouldUpdateMemberRolesAndRemoveMembersWithCascade() throws Exception {
+        // Register owner & member
+        MvcResult ownerReg = mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new RegisterRequest(
+                                "owner-rbac@example.com", "Owner RBAC", "securePass12345!"))))
+                .andExpect(status().isCreated())
+                .andReturn();
+        AuthResponse ownerAuth = objectMapper.readValue(ownerReg.getResponse().getContentAsString(), AuthResponse.class);
+        String ownerToken = "Bearer " + ownerAuth.accessToken();
+
+        MvcResult memberReg = mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new RegisterRequest(
+                                "member-rbac@example.com", "Member RBAC", "securePass12345!"))))
+                .andExpect(status().isCreated())
+                .andReturn();
+        AuthResponse memberAuth = objectMapper.readValue(memberReg.getResponse().getContentAsString(), AuthResponse.class);
+        UUID memberId = memberAuth.user().id();
+        UUID ownerId = ownerAuth.user().id();
+
+        // Create workspace & project
+        MvcResult wsRes = mockMvc.perform(post("/api/v1/workspaces")
+                        .header("Authorization", ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new CreateWorkspaceRequest("RBAC WS", "rbac-ws"))))
+                .andExpect(status().isCreated())
+                .andReturn();
+        WorkspaceResponse ws = objectMapper.readValue(wsRes.getResponse().getContentAsString(), WorkspaceResponse.class);
+
+        MvcResult projRes = mockMvc.perform(post("/api/v1/workspaces/" + ws.id() + "/projects")
+                        .header("Authorization", ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new CreateProjectRequest("RBAC Proj", "RB", "Test"))))
+                .andExpect(status().isCreated())
+                .andReturn();
+        ProjectResponse proj = objectMapper.readValue(projRes.getResponse().getContentAsString(), ProjectResponse.class);
+
+        // Add member to workspace and project
+        mockMvc.perform(post("/api/v1/workspaces/" + ws.id() + "/members")
+                        .header("Authorization", ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new AddMemberRequest(memberId, WorkspaceRole.MEMBER))))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/api/v1/projects/" + proj.id() + "/members")
+                        .header("Authorization", ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new AddProjectMemberRequest(memberId, ProjectRole.CONTRIBUTOR))))
+                .andExpect(status().isCreated());
+
+        // Update project role -> VIEWER
+        mockMvc.perform(patch("/api/v1/projects/" + proj.id() + "/members/" + memberId)
+                        .header("Authorization", ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new UpdateProjectMemberRoleRequest(ProjectRole.VIEWER))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("VIEWER"));
+
+        // Sole PROJECT_ADMIN cannot be demoted
+        mockMvc.perform(patch("/api/v1/projects/" + proj.id() + "/members/" + ownerId)
+                        .header("Authorization", ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new UpdateProjectMemberRoleRequest(ProjectRole.CONTRIBUTOR))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Cannot demote the sole PROJECT_ADMIN from the project"));
+
+        // Update workspace role -> WORKSPACE_ADMIN
+        mockMvc.perform(patch("/api/v1/workspaces/" + ws.id() + "/members/" + memberId)
+                        .header("Authorization", ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new UpdateWorkspaceMemberRoleRequest(WorkspaceRole.WORKSPACE_ADMIN))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("WORKSPACE_ADMIN"));
+
+        // Workspace owner cannot be demoted
+        mockMvc.perform(patch("/api/v1/workspaces/" + ws.id() + "/members/" + ownerId)
+                        .header("Authorization", ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new UpdateWorkspaceMemberRoleRequest(WorkspaceRole.MEMBER))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Cannot demote workspace owner"));
+
+        // Remove workspace member -> cascades to project membership
+        mockMvc.perform(delete("/api/v1/workspaces/" + ws.id() + "/members/" + memberId)
+                        .header("Authorization", ownerToken))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/v1/projects/" + proj.id() + "/members")
+                        .header("Authorization", ownerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
     }
 }

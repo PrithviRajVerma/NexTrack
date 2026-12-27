@@ -150,6 +150,30 @@ public class ProjectService {
         membershipRepository.delete(target);
     }
 
+    @Transactional
+    public ProjectMembership updateProjectMemberRole(
+            UUID projectId,
+            UUID targetUserId,
+            ProjectRole role,
+            UUID requestingUserId
+    ) {
+        assertUserIsProjectAdmin(projectId, requestingUserId);
+        ProjectMembership target = membershipRepository.findByProjectIdAndUserId(projectId, targetUserId)
+                .orElseThrow(() -> new IllegalArgumentException("User is not a member of this project"));
+
+        if (target.getRole() == ProjectRole.PROJECT_ADMIN && role != ProjectRole.PROJECT_ADMIN) {
+            long adminCount = membershipRepository.findByProjectId(projectId).stream()
+                    .filter(m -> m.getRole() == ProjectRole.PROJECT_ADMIN)
+                    .count();
+            if (adminCount <= 1) {
+                throw new IllegalArgumentException("Cannot demote the sole PROJECT_ADMIN from the project");
+            }
+        }
+
+        target.changeRole(role);
+        return membershipRepository.save(target);
+    }
+
     @EventListener
     @Transactional
     public void onWorkspaceMembershipRevoked(WorkspaceMembershipRevokedEvent event) {

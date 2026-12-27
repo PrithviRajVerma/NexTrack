@@ -10,5 +10,6 @@ public record ProjectResponse(
         String projectKey,
         String description,
         UUID createdBy,
-        Instant createdAt
+        Instant createdAt,
+        Instant archivedAt
 ) {}

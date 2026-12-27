@@ -9,7 +9,9 @@ import {
   TransitionPayload, 
   IssueComment, 
   AuditEvent,
-  IssueAttachment 
+  IssueAttachment,
+  IssueSearchParams,
+  IssuePageResponse
 } from '../types/board.types';
 
 const createEmptyBoard = (projectId: string): BoardView => ({
@@ -74,8 +76,23 @@ export const boardApi = {
     return res.data;
   },
 
+  updateComment: async (issueId: string, commentId: string, body: string): Promise<IssueComment> => {
+    const res = await apiClient.patch<IssueComment>(`${ENDPOINTS.ISSUES.COMMENTS(issueId)}/${commentId}`, { body });
+    return res.data;
+  },
+
   deleteComment: async (issueId: string, commentId: string): Promise<void> => {
     await apiClient.delete(`${ENDPOINTS.ISSUES.COMMENTS(issueId)}/${commentId}`);
+  },
+
+  searchIssues: async (projectId: string, params: IssueSearchParams): Promise<IssuePageResponse> => {
+    const res = await apiClient.get<IssuePageResponse>(ENDPOINTS.PROJECTS.ISSUES(projectId), {
+      params,
+      paramsSerializer: {
+        indexes: null,
+      },
+    });
+    return res.data;
   },
 
   fetchIssueHistory: async (issueId: string): Promise<AuditEvent[]> => {

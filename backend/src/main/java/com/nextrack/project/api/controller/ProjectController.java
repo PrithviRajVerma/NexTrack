@@ -2,6 +2,7 @@ package com.nextrack.project.api.controller;
 
 import com.nextrack.project.api.dto.request.AddProjectMemberRequest;
 import com.nextrack.project.api.dto.request.CreateProjectRequest;
+import com.nextrack.project.api.dto.request.UpdateProjectMemberRoleRequest;
 import com.nextrack.project.api.dto.request.UpdateProjectRequest;
 import com.nextrack.project.api.dto.response.ProjectMemberResponse;
 import com.nextrack.project.api.dto.response.ProjectResponse;
@@ -135,6 +136,28 @@ public class ProjectController {
     ) {
         Project project = projectService.archiveProject(id, principal.id());
         return ResponseEntity.ok(ProjectMapper.toResponse(project));
+    }
+
+    @PatchMapping("/projects/{id}/members/{userId}")
+    public ResponseEntity<ProjectMemberResponse> updateMemberRole(
+            @PathVariable UUID id,
+            @PathVariable UUID userId,
+            @Valid @RequestBody UpdateProjectMemberRoleRequest request,
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        ProjectMembership membership = projectService.updateProjectMemberRole(
+                id,
+                userId,
+                request.role(),
+                principal.id()
+        );
+        UserDirectoryPort.UserSummary u = userDirectoryPort.getUserSummaries(List.of(membership.getUserId()))
+                .get(membership.getUserId());
+        return ResponseEntity.ok(ProjectMapper.toMemberResponse(
+                membership,
+                u != null ? u.displayName() : null,
+                u != null ? u.email() : null
+        ));
     }
 
     @DeleteMapping("/projects/{id}/members/{userId}")

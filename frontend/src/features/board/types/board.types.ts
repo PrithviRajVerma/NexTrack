@@ -106,3 +106,23 @@ export interface IssueAttachment {
   checksum: string;
   createdAt: string;
 }
+
+export interface IssueSearchParams {
+  search?: string;
+  status?: IssueStatus[];
+  priority?: IssuePriority[];
+  type?: IssueType[];
+  assigneeId?: string;
+  unassigned?: boolean;
+  includeArchived?: boolean;
+  page?: number;
+  size?: number;
+}
+
+export interface IssuePageResponse {
+  content: IssueDetail[];
+  totalElements: number;
+  totalPages: number;
+  number: number;
+  size: number;
+}

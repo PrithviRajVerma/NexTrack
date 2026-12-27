@@ -92,6 +92,28 @@ public class WorkspaceService {
         eventPublisher.publishEvent(new WorkspaceMembershipRevokedEvent(workspaceId, targetUserId));
     }
 
+    @Transactional
+    public WorkspaceMembership updateMemberRole(
+            UUID workspaceId,
+            UUID targetUserId,
+            WorkspaceRole role,
+            UUID requestingUserId
+    ) {
+        assertUserIsWorkspaceAdmin(workspaceId, requestingUserId);
+
+        Workspace workspace = workspaceRepository.findById(workspaceId)
+                .orElseThrow(() -> new IllegalArgumentException("Workspace not found"));
+        if (workspace.getOwnerUserId().equals(targetUserId) && role != WorkspaceRole.WORKSPACE_ADMIN) {
+            throw new IllegalArgumentException("Cannot demote workspace owner");
+        }
+
+        WorkspaceMembership target = membershipRepository.findByWorkspaceIdAndUserId(workspaceId, targetUserId)
+                .orElseThrow(() -> new IllegalArgumentException("User is not a member of this workspace"));
+
+        target.changeRole(role);
+        return membershipRepository.save(target);
+    }
+
     @Transactional(readOnly = true)
     public boolean isUserWorkspaceAdminInAny(UUID userId) {
         return membershipRepository.findByUserId(userId).stream()

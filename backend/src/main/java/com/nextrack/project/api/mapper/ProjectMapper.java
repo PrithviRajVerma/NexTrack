@@ -20,7 +20,8 @@ public final class ProjectMapper {
                 project.getProjectKey(),
                 project.getDescription(),
                 project.getCreatedBy(),
-                project.getCreatedAt()
+                project.getCreatedAt(),
+                project.getArchivedAt()
         );
     }
 

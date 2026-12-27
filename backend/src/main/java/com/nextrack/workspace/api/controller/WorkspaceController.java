@@ -4,6 +4,7 @@ import com.nextrack.shared.security.UserDirectoryPort;
 import com.nextrack.shared.security.UserPrincipal;
 import com.nextrack.workspace.api.dto.request.AddMemberRequest;
 import com.nextrack.workspace.api.dto.request.CreateWorkspaceRequest;
+import com.nextrack.workspace.api.dto.request.UpdateWorkspaceMemberRoleRequest;
 import com.nextrack.workspace.api.dto.response.WorkspaceMemberResponse;
 import com.nextrack.workspace.api.dto.response.WorkspaceResponse;
 import com.nextrack.workspace.api.mapper.WorkspaceMapper;
@@ -101,6 +102,28 @@ public class WorkspaceController {
         UserDirectoryPort.UserSummary u = userDirectoryPort.getUserSummaries(List.of(membership.getUserId()))
                 .get(membership.getUserId());
         return ResponseEntity.status(HttpStatus.CREATED).body(WorkspaceMapper.toMemberResponse(
+                membership,
+                u != null ? u.displayName() : null,
+                u != null ? u.email() : null
+        ));
+    }
+
+    @PatchMapping("/{id}/members/{userId}")
+    public ResponseEntity<WorkspaceMemberResponse> updateMemberRole(
+            @PathVariable UUID id,
+            @PathVariable UUID userId,
+            @Valid @RequestBody UpdateWorkspaceMemberRoleRequest request,
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        WorkspaceMembership membership = workspaceService.updateMemberRole(
+                id,
+                userId,
+                request.role(),
+                principal.id()
+        );
+        UserDirectoryPort.UserSummary u = userDirectoryPort.getUserSummaries(List.of(membership.getUserId()))
+                .get(membership.getUserId());
+        return ResponseEntity.ok(WorkspaceMapper.toMemberResponse(
                 membership,
                 u != null ? u.displayName() : null,
                 u != null ? u.email() : null

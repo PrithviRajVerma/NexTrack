@@ -12,10 +12,12 @@ import {
   RefreshCw,
   Trash2,
   Copy,
-  Check
+  Check,
+  Archive
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useProject, projectStore } from '@/store/projectStore';
+import { useAuth } from '@/store/authStore';
 import { apiClient } from '@/lib/axios';
 import { formatDate } from '@/utils/formatDate';
 import { Loader } from '@/components/ui/Loader';
@@ -51,6 +53,7 @@ interface PendingInvitation {
 
 export const ProjectSettingsView: React.FC = () => {
   const { currentWorkspace, currentProject } = useProject();
+  const { user: currentUser } = useAuth();
   const queryClient = useQueryClient();
 
   // Form states
@@ -84,6 +87,12 @@ export const ProjectSettingsView: React.FC = () => {
   const [copiedInviteLink, setCopiedInviteLink] = useState(false);
   const [actioningInviteId, setActioningInviteId] = useState<string | null>(null);
   const [inviteListError, setInviteListError] = useState<string | null>(null);
+  const [updatingMemberId, setUpdatingMemberId] = useState<string | null>(null);
+  const [confirmRemoveUserId, setConfirmRemoveUserId] = useState<string | null>(null);
+  const [memberActionError, setMemberActionError] = useState<string | null>(null);
+  const [confirmArchiveProject, setConfirmArchiveProject] = useState(false);
+  const [isArchivingProject, setIsArchivingProject] = useState(false);
+  const [archiveError, setArchiveError] = useState<string | null>(null);
 
   // Query Project members
   const { data: projectMembers = [], isLoading: isLoadingProjectMembers, refetch: refetchProjectMembers } = useQuery<TeamMember[]>({
@@ -251,8 +260,80 @@ export const ProjectSettingsView: React.FC = () => {
     }
   };
 
+  const handleChangeMemberRole = async (targetUserId: string, newRole: string) => {
+    setUpdatingMemberId(targetUserId);
+    setMemberActionError(null);
+    try {
+      if (memberScope === 'PROJECT') {
+        await apiClient.patch(`/projects/${currentProject.id}/members/${targetUserId}`, {
+          role: newRole,
+        });
+        await queryClient.invalidateQueries({ queryKey: ['project-members', currentProject.id] });
+      } else {
+        await apiClient.patch(`/workspaces/${currentWorkspace.id}/members/${targetUserId}`, {
+          role: newRole,
+        });
+        await queryClient.invalidateQueries({ queryKey: ['workspace-members', currentWorkspace.id] });
+      }
+    } catch (err: any) {
+      setMemberActionError(
+        err?.response?.data?.message || err?.response?.data?.detail || err?.message || 'Failed to update member role.'
+      );
+    } finally {
+      setUpdatingMemberId(null);
+    }
+  };
+
+  const handleRemoveMember = async (targetUserId: string) => {
+    setUpdatingMemberId(targetUserId);
+    setMemberActionError(null);
+    try {
+      if (memberScope === 'PROJECT') {
+        await apiClient.delete(`/projects/${currentProject.id}/members/${targetUserId}`);
+        await queryClient.invalidateQueries({ queryKey: ['project-members', currentProject.id] });
+      } else {
+        await apiClient.delete(`/workspaces/${currentWorkspace.id}/members/${targetUserId}`);
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['workspace-members', currentWorkspace.id] }),
+          queryClient.invalidateQueries({ queryKey: ['project-members'] }),
+        ]);
+      }
+      setConfirmRemoveUserId(null);
+    } catch (err: any) {
+      setMemberActionError(
+        err?.response?.data?.message || err?.response?.data?.detail || err?.message || 'Failed to remove member.'
+      );
+    } finally {
+      setUpdatingMemberId(null);
+    }
+  };
+
+  const handleArchiveProject = async () => {
+    if (!currentProject.id) return;
+    setIsArchivingProject(true);
+    setArchiveError(null);
+    try {
+      await projectStore.archiveProject(currentProject.id);
+      setConfirmArchiveProject(false);
+    } catch (err: any) {
+      setArchiveError(
+        err?.response?.data?.message || err?.response?.data?.detail || err?.message || 'Failed to archive project.'
+      );
+    } finally {
+      setIsArchivingProject(false);
+    }
+  };
+
   const currentMembers = memberScope === 'PROJECT' ? projectMembers : workspaceMembers;
   const isMembersLoading = memberScope === 'PROJECT' ? isLoadingProjectMembers : isLoadingWorkspaceMembers;
+  const isCurrentUserProjectAdmin = projectMembers.some(
+    (m) => m.userId === currentUser?.id && m.role === 'PROJECT_ADMIN'
+  );
+  const isCurrentUserWorkspaceAdmin = workspaceMembers.some(
+    (m) => m.userId === currentUser?.id && m.role === 'WORKSPACE_ADMIN'
+  );
+  const canManageMembers =
+    memberScope === 'PROJECT' ? isCurrentUserProjectAdmin : isCurrentUserWorkspaceAdmin;
 
   return (
     <div className="flex-1 flex flex-col min-h-0 bg-[#F4F5F7] dark:bg-slate-950 p-6 space-y-6 overflow-y-auto">
@@ -264,6 +345,11 @@ export const ProjectSettingsView: React.FC = () => {
             <span className="font-mono text-xs font-bold text-brand-600 dark:text-brand-400 bg-brand-500/10 px-2 py-0.5 rounded">
               {currentProject.projectKey}
             </span>
+            {currentProject.archivedAt && (
+              <span className="font-mono text-[10px] font-bold text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded">
+                ARCHIVED
+              </span>
+            )}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             Configure project key constraint, RBAC permissions, and team access.
@@ -342,6 +428,61 @@ export const ProjectSettingsView: React.FC = () => {
         </div>
       </div>
 
+      {/* Project Lifecycle / Archive Card */}
+      {isCurrentUserProjectAdmin && (
+        <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-[#D0D6E0] dark:border-slate-800 flex flex-wrap items-center justify-between gap-4 shadow-xs">
+          <div>
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+              <Archive className="w-3.5 h-3.5 text-amber-500" />
+              <span>Project Lifecycle</span>
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              {currentProject.archivedAt
+                ? `Archived on ${formatDate(currentProject.archivedAt)}. Non-admin contributors have read-only access.`
+                : 'Archive this project to make it read-only for non-admin contributors.'}
+            </p>
+            {archiveError && (
+              <p className="text-xs text-rose-600 dark:text-rose-400 mt-1 font-medium">{archiveError}</p>
+            )}
+          </div>
+
+          {!currentProject.archivedAt && (
+            confirmArchiveProject ? (
+              <div className="flex items-center gap-2 text-xs">
+                <button
+                  type="button"
+                  disabled={isArchivingProject}
+                  onClick={handleArchiveProject}
+                  className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold disabled:opacity-50"
+                >
+                  {isArchivingProject ? 'Archiving...' : 'Confirm Archive'}
+                </button>
+                <button
+                  type="button"
+                  disabled={isArchivingProject}
+                  onClick={() => setConfirmArchiveProject(false)}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setArchiveError(null);
+                  setConfirmArchiveProject(true);
+                }}
+                className="px-3 py-1.5 rounded-lg border border-amber-300 dark:border-amber-800 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30 font-semibold text-xs flex items-center gap-1.5"
+              >
+                <Archive className="w-3.5 h-3.5" />
+                <span>Archive Project</span>
+              </button>
+            )
+          )}
+        </div>
+      )}
+
       {/* Team Members & Access Control Card */}
       <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs">
         <div className="px-5 py-3.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
@@ -356,6 +497,8 @@ export const ProjectSettingsView: React.FC = () => {
                 onClick={() => {
                   setMemberScope('PROJECT');
                   setInviteRole('CONTRIBUTOR');
+                  setMemberActionError(null);
+                  setConfirmRemoveUserId(null);
                 }}
                 className={`px-2.5 py-1 rounded-md font-semibold transition-colors flex items-center gap-1.5 ${
                   memberScope === 'PROJECT'
@@ -374,6 +517,8 @@ export const ProjectSettingsView: React.FC = () => {
                 onClick={() => {
                   setMemberScope('WORKSPACE');
                   setInviteRole('MEMBER');
+                  setMemberActionError(null);
+                  setConfirmRemoveUserId(null);
                 }}
                 className={`px-2.5 py-1 rounded-md font-semibold transition-colors flex items-center gap-1.5 ${
                   memberScope === 'WORKSPACE'
@@ -403,6 +548,13 @@ export const ProjectSettingsView: React.FC = () => {
           </button>
         </div>
 
+        {memberActionError && (
+          <div className="px-5 py-2.5 bg-rose-500/10 border-b border-rose-500/20 text-xs text-rose-600 dark:text-rose-400 flex items-center gap-2">
+            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+            <span>{memberActionError}</span>
+          </div>
+        )}
+
         {isMembersLoading ? (
           <div className="py-12 flex justify-center">
             <Loader text={`Loading ${memberScope.toLowerCase()} memberships...`} />
@@ -410,43 +562,107 @@ export const ProjectSettingsView: React.FC = () => {
         ) : (
           <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
             {currentMembers && currentMembers.length > 0 ? (
-              currentMembers.map((member) => (
-                <div
-                  key={member.userId}
-                  className="p-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-indigo-600 text-white font-bold flex items-center justify-center text-xs shadow-xs">
-                      {member.userDisplayName?.charAt(0) || 'U'}
+              currentMembers.map((member) => {
+                const isUpdating = updatingMemberId === member.userId;
+                const isConfirmingRemove = confirmRemoveUserId === member.userId;
+                const roleOptions =
+                  memberScope === 'PROJECT'
+                    ? ['PROJECT_ADMIN', 'CONTRIBUTOR', 'VIEWER']
+                    : ['WORKSPACE_ADMIN', 'MEMBER', 'VIEWER'];
+
+                return (
+                  <div
+                    key={member.userId}
+                    className="p-4 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-full bg-indigo-600 text-white font-bold flex items-center justify-center text-xs shadow-xs">
+                        {member.userDisplayName?.charAt(0) || 'U'}
+                      </div>
+                      <div>
+                        <div className="font-bold text-slate-900 dark:text-white">
+                          {member.userDisplayName}
+                          {member.userId === currentUser?.id && (
+                            <span className="ml-1.5 text-[10px] font-normal text-slate-400">(you)</span>
+                          )}
+                        </div>
+                        <div className="text-slate-400 font-mono text-[11px] flex items-center gap-1">
+                          <Mail className="w-3 h-3" />
+                          <span>{member.userEmail}</span>
+                        </div>
+                      </div>
                     </div>
-                    <div>
-                      <div className="font-bold text-slate-900 dark:text-white">
-                        {member.userDisplayName}
-                      </div>
-                      <div className="text-slate-400 font-mono text-[11px] flex items-center gap-1">
-                        <Mail className="w-3 h-3" />
-                        <span>{member.userEmail}</span>
-                      </div>
+
+                    <div className="flex items-center gap-3">
+                      {canManageMembers ? (
+                        <select
+                          aria-label={`Role for ${member.userDisplayName}`}
+                          value={member.role}
+                          disabled={isUpdating}
+                          onChange={(e) => handleChangeMemberRole(member.userId, e.target.value)}
+                          className="px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-mono font-semibold text-[11px] focus:outline-none focus:ring-1 focus:ring-brand-500 disabled:opacity-50"
+                        >
+                          {roleOptions.map((roleOpt) => (
+                            <option key={roleOpt} value={roleOpt}>
+                              {roleOpt}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className={`px-2 py-0.5 rounded font-mono font-bold text-[10px] ${
+                          member.role === 'PROJECT_ADMIN' || member.role === 'WORKSPACE_ADMIN'
+                            ? 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20'
+                            : member.role === 'CONTRIBUTOR'
+                            ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+                        }`}>
+                          {member.role}
+                        </span>
+                      )}
+
+                      <span className="text-slate-400 text-[11px] font-mono hidden sm:inline">
+                        Joined {formatDate(member.joinedAt)}
+                      </span>
+
+                      {canManageMembers && (
+                        isConfirmingRemove ? (
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={isUpdating}
+                              onClick={() => handleRemoveMember(member.userId)}
+                              className="px-2 py-1 rounded bg-rose-600 hover:bg-rose-500 text-white font-semibold text-[11px] disabled:opacity-50"
+                            >
+                              {isUpdating ? 'Removing...' : 'Confirm'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isUpdating}
+                              onClick={() => setConfirmRemoveUserId(null)}
+                              className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] disabled:opacity-50"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={isUpdating}
+                            onClick={() => {
+                              setMemberActionError(null);
+                              setConfirmRemoveUserId(member.userId);
+                            }}
+                            className="px-2.5 py-1 rounded border border-rose-200 dark:border-rose-900/50 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center gap-1 disabled:opacity-50"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            <span>Remove</span>
+                          </button>
+                        )
+                      )}
                     </div>
                   </div>
-
-                  <div className="flex items-center gap-4">
-                    <span className={`px-2 py-0.5 rounded font-mono font-bold text-[10px] ${
-                      member.role === 'PROJECT_ADMIN' || member.role === 'WORKSPACE_ADMIN'
-                        ? 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20'
-                        : member.role === 'CONTRIBUTOR'
-                        ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
-                    }`}>
-                      {member.role}
-                    </span>
-
-                    <span className="text-slate-400 text-[11px] font-mono hidden sm:inline">
-                      Joined {formatDate(member.joinedAt)}
-                    </span>
-                  </div>
-                </div>
-              ))
+                );
+              })
             ) : (
               <div className="p-8 text-center text-slate-400">
                 No members found for this {memberScope.toLowerCase()}.

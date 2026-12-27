@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { 
   ListTodo, 
   Search, 
@@ -34,6 +35,46 @@ export const BacklogPlanningView: React.FC = () => {
   const [isSubmittingQuick, setIsSubmittingQuick] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
+  const isServerSearchActive = Boolean(searchQuery.trim()) || selectedType !== 'ALL';
+
+  const { data: searchResultPage } = useQuery({
+    queryKey: ['project-issues-search', currentProject.id, searchQuery.trim(), selectedType],
+    enabled: Boolean(currentProject.id) && isServerSearchActive,
+    queryFn: () =>
+      boardApi.searchIssues(currentProject.id, {
+        search: searchQuery.trim() || undefined,
+        type: selectedType !== 'ALL' ? [selectedType] : undefined,
+        size: 100,
+      }),
+    staleTime: 3000,
+  });
+
+  const serverCards = useMemo<BoardCard[]>(() => {
+    if (!searchResultPage?.content) return [];
+    return searchResultPage.content.map((item) => ({
+      id: item.id,
+      projectId: item.projectId,
+      projectKey: item.projectKey,
+      issueNumber: item.issueNumber,
+      formattedKey: item.issueKey || `${item.projectKey}-${item.issueNumber}`,
+      title: item.title,
+      issueType: item.issueType,
+      status: item.status,
+      priority: item.priority,
+      assigneeId: item.assigneeId,
+      dueDate: item.dueDate,
+      storyPoints: item.storyPoints,
+      version: item.version,
+      createdAt: item.createdAt,
+      updatedAt: item.updatedAt,
+      commentCount: 0,
+      attachmentCount: 0,
+      prCount: 0,
+      commitCount: 0,
+      branchCount: 0,
+    }));
+  }, [searchResultPage]);
+
   const addToast = (title: string, message: string, type: ToastMessage['type'] = 'info') => {
     const id = Math.random().toString(36).substring(2, 9);
     setToasts((prev) => [...prev, { id, title, message, type }]);
@@ -46,38 +87,28 @@ export const BacklogPlanningView: React.FC = () => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   };
 
-  // Group issues into Active Sprint vs Backlog
+  // Group issues into Active Sprint vs Backlog (uses server-side search when filtering)
   const sprintIssues = useMemo(() => {
+    if (isServerSearchActive) {
+      return serverCards.filter((item) =>
+        item.status === 'TO_DO' || item.status === 'IN_PROGRESS' || item.status === 'IN_REVIEW'
+      );
+    }
     if (!board?.columns) return [];
-    const active = [
+    return [
       ...(board.columns.TO_DO || []),
       ...(board.columns.IN_PROGRESS || []),
       ...(board.columns.IN_REVIEW || []),
     ];
-    return active.filter((item) => {
-      if (searchQuery && !item.title.toLowerCase().includes(searchQuery.toLowerCase()) && !item.formattedKey.toLowerCase().includes(searchQuery.toLowerCase())) {
-        return false;
-      }
-      if (selectedType !== 'ALL' && item.issueType !== selectedType) {
-        return false;
-      }
-      return true;
-    });
-  }, [board, searchQuery, selectedType]);
+  }, [board, isServerSearchActive, serverCards]);
 
   const backlogIssues = useMemo(() => {
+    if (isServerSearchActive) {
+      return serverCards.filter((item) => item.status === 'BACKLOG');
+    }
     if (!board?.columns) return [];
-    const backlog = board.columns.BACKLOG || [];
-    return backlog.filter((item) => {
-      if (searchQuery && !item.title.toLowerCase().includes(searchQuery.toLowerCase()) && !item.formattedKey.toLowerCase().includes(searchQuery.toLowerCase())) {
-        return false;
-      }
-      if (selectedType !== 'ALL' && item.issueType !== selectedType) {
-        return false;
-      }
-      return true;
-    });
-  }, [board, searchQuery, selectedType]);
+    return board.columns.BACKLOG || [];
+  }, [board, isServerSearchActive, serverCards]);
 
   const sprintPoints = useMemo(() => {
     return sprintIssues.reduce((acc, curr) => acc + (curr.storyPoints || 0), 0);

@@ -22,6 +22,7 @@ import {
 import { boardApi } from '../services/boardApi';
 import { IssueDevelopmentPanel } from '@/features/development';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '@/store/authStore';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { formatDate, formatTime } from '@/utils/formatDate';
@@ -41,8 +42,12 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
   onStatusChanged,
   onErrorToast,
 }) => {
+  const { user: currentUser } = useAuth();
   const [activeTab, setActiveTab] = useState<'details' | 'comments' | 'history' | 'attachments' | 'development'>('details');
   const [newCommentText, setNewCommentText] = useState('');
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
+  const [editingCommentBody, setEditingCommentBody] = useState('');
+  const [isSavingComment, setIsSavingComment] = useState(false);
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
@@ -147,6 +152,23 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
       onErrorToast('Update Failed', err.message || 'Failed to update issue', 'error');
     } finally {
       setIsSavingEdit(false);
+    }
+  };
+
+  const handleUpdateComment = async (commentId: string) => {
+    if (!card || !editingCommentBody.trim()) return;
+    setIsSavingComment(true);
+    try {
+      await boardApi.updateComment(card.id, commentId, editingCommentBody.trim());
+      setEditingCommentId(null);
+      setEditingCommentBody('');
+      refetchComments();
+      queryClient.invalidateQueries({ queryKey: ['issue-history', card.id] });
+      onErrorToast('Comment Updated', 'Comment changes saved.', 'success');
+    } catch (err: any) {
+      onErrorToast('Update Failed', err.message || 'Could not update comment', 'error');
+    } finally {
+      setIsSavingComment(false);
     }
   };
 
@@ -586,32 +608,81 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {comments.map((c) => (
-                    <div
-                      key={c.id}
-                      className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 space-y-1"
-                    >
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="font-semibold text-slate-800 dark:text-slate-200">
-                          {c.authorName || 'Team Member'}
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <span className="text-slate-400 font-mono">
-                            {formatTime(c.createdAt)}
+                  {comments.map((c) => {
+                    const isAuthor = currentUser?.id === c.authorId;
+                    const isEditingThis = editingCommentId === c.id;
+                    return (
+                      <div
+                        key={c.id}
+                        className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 space-y-1.5"
+                      >
+                        <div className="flex items-center justify-between text-[11px]">
+                          <span className="font-semibold text-slate-800 dark:text-slate-200">
+                            {c.authorName || 'Team Member'}
                           </span>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteComment(c.id)}
-                            className="p-1 rounded text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
-                            title="Delete comment"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-slate-400 font-mono">
+                              {formatTime(c.createdAt)}
+                            </span>
+                            {isAuthor && !isEditingThis && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingCommentId(c.id);
+                                  setEditingCommentBody(c.body);
+                                }}
+                                className="p-1 rounded text-slate-400 hover:text-brand-500 hover:bg-brand-500/10 transition-colors"
+                                title="Edit comment"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteComment(c.id)}
+                              className="p-1 rounded text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                              title="Delete comment"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </div>
+                        {isEditingThis ? (
+                          <div className="space-y-2 pt-1">
+                            <textarea
+                              rows={2}
+                              value={editingCommentBody}
+                              onChange={(e) => setEditingCommentBody(e.target.value)}
+                              className="w-full px-2.5 py-1.5 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500 text-slate-900 dark:text-slate-100"
+                            />
+                            <div className="flex justify-end gap-2">
+                              <button
+                                type="button"
+                                disabled={isSavingComment}
+                                onClick={() => {
+                                  setEditingCommentId(null);
+                                  setEditingCommentBody('');
+                                }}
+                                className="px-2.5 py-1 rounded text-[11px] border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isSavingComment || !editingCommentBody.trim()}
+                                onClick={() => handleUpdateComment(c.id)}
+                                className="px-2.5 py-1 rounded text-[11px] bg-brand-600 hover:bg-brand-500 text-white font-semibold disabled:opacity-50"
+                              >
+                                {isSavingComment ? 'Saving...' : 'Save'}
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <p className="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-wrap">{c.body}</p>
+                        )}
                       </div>
-                      <p className="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-wrap">{c.body}</p>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
 

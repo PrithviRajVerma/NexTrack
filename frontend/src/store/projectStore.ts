@@ -13,6 +13,7 @@ export interface ProjectItem {
   name: string;
   projectKey: string;
   description?: string;
+  archivedAt?: string | null;
 }
 
 interface ProjectState {
@@ -166,6 +167,19 @@ export const projectStore = {
     };
     notify();
     return updated;
+  },
+
+  archiveProject: async (projectId: string): Promise<ProjectItem> => {
+    const res = await apiClient.post<ProjectItem>(`/projects/${projectId}/archive`);
+    const archived = res.data;
+    globalProjectState = {
+      ...globalProjectState,
+      projects: globalProjectState.projects.map((p) => (p.id === projectId ? archived : p)),
+      currentProject:
+        globalProjectState.currentProject.id === projectId ? archived : globalProjectState.currentProject,
+    };
+    notify();
+    return archived;
   },
 
   reset: () => {
