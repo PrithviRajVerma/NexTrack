@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   BoardCard,
   CreateIssuePayload,
@@ -30,6 +31,7 @@ interface KanbanBoardProps {
 
 export const KanbanBoard: React.FC<KanbanBoardProps> = ({ projectId }) => {
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { isDark, toggleTheme } = useTheme();
   const {
     projects,
@@ -134,6 +136,25 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({ projectId }) => {
       );
     }
   );
+
+  // Open issue modal when navigated with ?issue=NEX-1
+  useEffect(() => {
+    const issueParam = searchParams.get('issue');
+    if (!issueParam || !board?.columns) return;
+
+    const allCards = Object.values(board.columns).flat();
+    const matched = allCards.find(
+      (c) =>
+        c.formattedKey?.toLowerCase() === issueParam.toLowerCase() ||
+        c.id === issueParam
+    );
+    if (matched) {
+      setSelectedCardForDetail(matched);
+      const next = new URLSearchParams(searchParams);
+      next.delete('issue');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, board, setSearchParams]);
 
   // Handle Drag & Drop
   const handleDragStart = (_e: React.DragEvent, card: BoardCard) => {

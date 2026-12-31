@@ -27,7 +27,7 @@ import {
   LinkedDeployment,
   BuildStatus 
 } from '../types/development.types';
-import { formatDate } from '@/utils/formatDate';
+import { formatDate, formatRelativeTime } from '@/utils/formatDate';
 import { useProject } from '@/store/projectStore';
 import { Link } from 'react-router-dom';
 
@@ -334,7 +334,9 @@ export const ProjectDevelopmentView: React.FC<ProjectDevelopmentViewProps> = ({
                       {r.defaultBranch}
                     </span>
                     <span>•</span>
-                    <span>Synced {r.lastSyncedAt ? formatDate(r.lastSyncedAt) : 'Recently'}</span>
+                    <span title={r.lastSyncedAt ? formatDate(r.lastSyncedAt) : undefined}>
+                      Synced {r.lastSyncedAt ? formatRelativeTime(r.lastSyncedAt) : 'Recently'}
+                    </span>
                   </div>
                 </div>
 
@@ -369,7 +371,7 @@ export const ProjectDevelopmentView: React.FC<ProjectDevelopmentViewProps> = ({
               No recent pull requests recorded for linked repositories.
             </div>
           ) : (
-            <div className="space-y-2.5">
+            <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
               {pullRequests.map((pr: LinkedPullRequest) => (
                 <div
                   key={pr.id}
@@ -386,9 +388,13 @@ export const ProjectDevelopmentView: React.FC<ProjectDevelopmentViewProps> = ({
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       {pr.linkedByName && (
-                        <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/20">
+                        <Link
+                          to={`/board?issue=${encodeURIComponent(pr.linkedByName)}`}
+                          className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/20 hover:bg-brand-500/20 transition-colors"
+                          title={`Open ${pr.linkedByName}`}
+                        >
                           {pr.linkedByName}
-                        </span>
+                        </Link>
                       )}
                       {pr.status === 'MERGED' ? (
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 flex-shrink-0">
@@ -401,15 +407,19 @@ export const ProjectDevelopmentView: React.FC<ProjectDevelopmentViewProps> = ({
                       )}
                     </div>
                   </div>
-                  <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1">
-                    <span className="font-mono truncate">
-                      {pr.sourceBranch} → {pr.targetBranch}
-                    </span>
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400 pt-1">
+                    <div className="flex items-center gap-2 min-w-0 truncate">
+                      <span className="truncate">{pr.repositoryName}</span>
+                      <span>•</span>
+                      <span className="font-mono truncate">
+                        {pr.sourceBranch} → {pr.targetBranch}
+                      </span>
+                    </div>
                     <a
                       href={pr.prUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 inline-flex items-center gap-1 font-sans"
+                      className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 inline-flex items-center gap-1 font-sans shrink-0"
                     >
                       <span>View</span>
                       <ExternalLink className="w-3 h-3" />
@@ -436,7 +446,7 @@ export const ProjectDevelopmentView: React.FC<ProjectDevelopmentViewProps> = ({
               No recent commits recorded.
             </div>
           ) : (
-            <div className="space-y-2.5">
+            <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
               {commits.map((c: LinkedCommit) => (
                 <div
                   key={c.id}
@@ -448,9 +458,13 @@ export const ProjectDevelopmentView: React.FC<ProjectDevelopmentViewProps> = ({
                     </span>
                     <div className="flex items-center gap-2 shrink-0">
                       {c.linkedByName && (
-                        <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/20">
+                        <Link
+                          to={`/board?issue=${encodeURIComponent(c.linkedByName)}`}
+                          className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/20 hover:bg-brand-500/20 transition-colors"
+                          title={`Open ${c.linkedByName}`}
+                        >
                           {c.linkedByName}
-                        </span>
+                        </Link>
                       )}
                       <a
                         href={c.commitUrl}
@@ -463,11 +477,17 @@ export const ProjectDevelopmentView: React.FC<ProjectDevelopmentViewProps> = ({
                       </a>
                     </div>
                   </div>
-                  <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1">
-                    <span className="font-medium text-slate-600 dark:text-slate-300">
-                      {c.authorName}
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400 pt-1">
+                    <div className="flex items-center gap-2 min-w-0 truncate">
+                      <span className="font-medium text-slate-600 dark:text-slate-300 shrink-0">
+                        {c.authorName}
+                      </span>
+                      <span>•</span>
+                      <span className="truncate">{c.repositoryName}</span>
+                    </div>
+                    <span className="shrink-0" title={formatDate(c.committedAt)}>
+                      {formatRelativeTime(c.committedAt)}
                     </span>
-                    <span>{formatDate(c.committedAt)}</span>
                   </div>
                 </div>
               ))}
@@ -493,7 +513,7 @@ export const ProjectDevelopmentView: React.FC<ProjectDevelopmentViewProps> = ({
               No recent build runs recorded from GitHub Actions.
             </div>
           ) : (
-            <div className="space-y-2.5">
+            <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
               {builds.map((b: LinkedBuild) => (
                 <div
                   key={b.id}
@@ -556,7 +576,7 @@ export const ProjectDevelopmentView: React.FC<ProjectDevelopmentViewProps> = ({
               No recent deployments recorded.
             </div>
           ) : (
-            <div className="space-y-2.5">
+            <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
               {deployments.map((d: LinkedDeployment) => (
                 <div
                   key={d.id}
@@ -584,7 +604,7 @@ export const ProjectDevelopmentView: React.FC<ProjectDevelopmentViewProps> = ({
                   </div>
                   <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1">
                     <span>{d.deployedBy ? `by ${d.deployedBy}` : d.repositoryName}</span>
-                    <span>{formatDate(d.linkedAt)}</span>
+                    <span title={formatDate(d.linkedAt)}>{formatRelativeTime(d.linkedAt)}</span>
                   </div>
                 </div>
               ))}
@@ -604,7 +624,7 @@ export const ProjectDevelopmentView: React.FC<ProjectDevelopmentViewProps> = ({
             <span className="text-[11px] text-slate-400">{branches.length} branches</span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-72 overflow-y-auto pr-1">
             {branches.map((b: LinkedBranch) => (
               <div
                 key={b.id}
@@ -616,9 +636,13 @@ export const ProjectDevelopmentView: React.FC<ProjectDevelopmentViewProps> = ({
                       {b.name}
                     </span>
                     {b.linkedByName && (
-                      <span className="text-[10px] font-mono font-bold text-brand-600 dark:text-brand-400 bg-brand-500/10 px-1 rounded flex-shrink-0">
+                      <Link
+                        to={`/board?issue=${encodeURIComponent(b.linkedByName)}`}
+                        className="text-[10px] font-mono font-bold text-brand-600 dark:text-brand-400 bg-brand-500/10 px-1 rounded flex-shrink-0 hover:bg-brand-500/20 transition-colors"
+                        title={`Open ${b.linkedByName}`}
+                      >
                         {b.linkedByName}
-                      </span>
+                      </Link>
                     )}
                     {b.lastCommitSha && (
                       <span className="text-[10px] font-mono text-slate-400 bg-slate-200 dark:bg-slate-700 px-1 rounded flex-shrink-0">

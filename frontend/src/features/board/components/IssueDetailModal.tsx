@@ -121,6 +121,11 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
     }
   }, [card, issueDetail]);
 
+  useEffect(() => {
+    setConfirmDelete(false);
+    setIsDeleting(false);
+  }, [card?.id, isOpen]);
+
   const handleSaveEdit = async () => {
     if (!card || !editTitle.trim()) return;
     setIsSavingEdit(true);
@@ -293,11 +298,6 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
     if (contentType.includes('zip')) return <FileArchive className="w-4 h-4 text-amber-500" />;
     return <FileGenericIcon className="w-4 h-4 text-blue-500" />;
   };
-
-  useEffect(() => {
-    setConfirmDelete(false);
-    setIsDeleting(false);
-  }, [card?.id, isOpen]);
 
   const isProjectAdmin = projectMembers.some(
     (m) => m.userId === currentUser?.id && m.role === 'PROJECT_ADMIN'
