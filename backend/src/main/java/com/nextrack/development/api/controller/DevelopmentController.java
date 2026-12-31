@@ -4,6 +4,7 @@ import com.nextrack.development.api.dto.DevelopmentDtos.*;
 import com.nextrack.development.application.service.DevelopmentService;
 import com.nextrack.development.application.service.IssueTraceabilityService;
 import com.nextrack.shared.security.UserPrincipal;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -37,10 +38,12 @@ public class DevelopmentController {
     }
 
     @GetMapping("/integrations/github/webhooks/events")
-    public ResponseEntity<List<WebhookInboxEventResponse>> listRecentWebhookEvents(
+    public ResponseEntity<Page<WebhookInboxEventResponse>> listRecentWebhookEvents(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
             @AuthenticationPrincipal UserPrincipal principal
     ) {
-        return ResponseEntity.ok(developmentService.listRecentWebhookEvents(principal.id()));
+        return ResponseEntity.ok(developmentService.listRecentWebhookEvents(principal.id(), page, size));
     }
 
     @PostMapping("/integrations/github/webhooks/inbox/{id}/retry")

@@ -14,6 +14,9 @@ import com.nextrack.development.infrastructure.github.GitHubAppAuthService;
 import com.nextrack.development.infrastructure.github.GitHubAppProperties;
 import com.nextrack.project.application.service.ProjectService;
 import com.nextrack.workspace.application.service.WorkspaceService;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -181,14 +184,15 @@ public class DevelopmentService {
     }
 
     @Transactional(readOnly = true)
-    public List<WebhookInboxEventResponse> listRecentWebhookEvents(UUID requestingUserId) {
+    public Page<WebhookInboxEventResponse> listRecentWebhookEvents(UUID requestingUserId, int page, int size) {
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(100, Math.max(1, size));
+        Pageable pageable = PageRequest.of(safePage, safeSize);
         if (workspaceService.listWorkspacesForUser(requestingUserId).isEmpty()) {
-            return List.of();
+            return Page.empty(pageable);
         }
-        return webhookInboxEventRepository.findTop20ByOrderByReceivedAtDesc()
-                .stream()
-                .map(this::toWebhookInboxEventResponse)
-                .toList();
+        return webhookInboxEventRepository.findAllByOrderByReceivedAtDesc(pageable)
+                .map(this::toWebhookInboxEventResponse);
     }
 
     @Transactional

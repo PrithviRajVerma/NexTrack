@@ -2,6 +2,8 @@ package com.nextrack.development.domain.repository;
 
 import com.nextrack.development.domain.entity.WebhookInboxEvent;
 import com.nextrack.development.domain.entity.WebhookInboxStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -21,7 +23,7 @@ public interface WebhookInboxEventRepository extends JpaRepository<WebhookInboxE
 
     Optional<WebhookInboxEvent> findByProviderAndDeliveryId(String provider, String deliveryId);
 
-    List<WebhookInboxEvent> findTop20ByOrderByReceivedAtDesc();
+    Page<WebhookInboxEvent> findAllByOrderByReceivedAtDesc(Pageable pageable);
 
     @Query(value = """
         SELECT * FROM webhook_inbox_events
