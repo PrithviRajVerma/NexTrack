@@ -4,7 +4,6 @@ import {
   GitBranch, 
   GitCommit, 
   GitPullRequest, 
-  Plus, 
   ExternalLink, 
   Trash2, 
   CheckCircle2, 
@@ -28,7 +27,6 @@ import {
   PullRequestStatus,
   BuildStatus 
 } from '../types/development.types';
-import { ManualLinkModal } from './ManualLinkModal';
 import { formatDate } from '@/utils/formatDate';
 
 interface IssueDevelopmentPanelProps {
@@ -44,7 +42,6 @@ export const IssueDevelopmentPanel: React.FC<IssueDevelopmentPanelProps> = ({
   onErrorToast,
   onLinksChanged,
 }) => {
-  const [isLinkModalOpen, setIsLinkModalOpen] = useState(false);
   const [unlinkingId, setUnlinkingId] = useState<string | null>(null);
 
   const {
@@ -205,7 +202,7 @@ export const IssueDevelopmentPanel: React.FC<IssueDevelopmentPanelProps> = ({
 
   return (
     <div className="space-y-5 animate-fade-in">
-      {/* Top Header & Link Action */}
+      {/* Top Header */}
       <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
         <div>
           <div className="flex items-center gap-2">
@@ -218,14 +215,6 @@ export const IssueDevelopmentPanel: React.FC<IssueDevelopmentPanelProps> = ({
             Git branches, commits, and pull requests connected to <span className="font-mono font-semibold">{issueKey}</span>.
           </p>
         </div>
-
-        <button
-          onClick={() => setIsLinkModalOpen(true)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-brand-600 dark:text-brand-400 bg-brand-50 hover:bg-brand-100 dark:bg-brand-950/50 dark:hover:bg-brand-900/50 border border-brand-200 dark:border-brand-800/80 rounded-lg transition-colors shadow-sm"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>Link Code</span>
-        </button>
       </div>
 
       {isLoading ? (
@@ -239,16 +228,9 @@ export const IssueDevelopmentPanel: React.FC<IssueDevelopmentPanelProps> = ({
           <h4 className="text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
             No code telemetry linked to this issue yet
           </h4>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 max-w-sm mb-4">
-            Push commits or create branches referencing <span className="font-mono font-semibold text-slate-700 dark:text-slate-300">[{issueKey}]</span> to link automatically, or link an existing artifact manually.
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 max-w-sm">
+            Push commits, branches, or pull requests referencing <span className="font-mono font-semibold text-slate-700 dark:text-slate-300">{issueKey}</span> to link them automatically.
           </p>
-          <button
-            onClick={() => setIsLinkModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-lg shadow-sm transition-colors"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Link Commit, PR, or Branch</span>
-          </button>
         </div>
       ) : (
         <div className="space-y-6">
@@ -558,18 +540,6 @@ export const IssueDevelopmentPanel: React.FC<IssueDevelopmentPanelProps> = ({
         </div>
       )}
 
-      {/* Manual Link Modal */}
-      <ManualLinkModal
-        isOpen={isLinkModalOpen}
-        issueId={issueId}
-        issueKey={issueKey}
-        onClose={() => setIsLinkModalOpen(false)}
-        onSuccess={() => {
-          refetch();
-          if (onLinksChanged) onLinksChanged();
-        }}
-        onError={onErrorToast}
-      />
     </div>
   );
 };

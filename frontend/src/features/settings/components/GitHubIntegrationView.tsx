@@ -4,21 +4,16 @@ import {
   GitFork,
   CheckCircle2,
   ExternalLink,
-  Activity,
   RefreshCw,
   FolderGit2,
   Plus,
   Unlink,
-  AlertCircle,
-  ChevronLeft,
-  ChevronRight
+  AlertCircle
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useProject } from '@/store/projectStore';
 import { useAuth } from '@/store/authStore';
 import { apiClient } from '@/lib/axios';
-import { PaginatedResponse } from '@/types/api';
-import { formatDate } from '@/utils/formatDate';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 
@@ -52,18 +47,6 @@ interface ConnectedRepo {
   lastSyncedAt?: string;
 }
 
-interface WebhookInboxEvent {
-  id: string;
-  provider: string;
-  deliveryId: string;
-  eventType: string;
-  status: 'PROCESSED' | 'PENDING' | 'PROCESSING' | 'FAILED';
-  retryCount: number;
-  errorMessage?: string;
-  receivedAt: string;
-  processedAt?: string;
-}
-
 export const GitHubIntegrationView: React.FC = () => {
   const { currentWorkspace, currentProject } = useProject();
   const { user: currentUser } = useAuth();
@@ -89,8 +72,6 @@ export const GitHubIntegrationView: React.FC = () => {
   const [newRepoBranch, setNewRepoBranch] = useState('main');
   const [isLinkingRepo, setIsLinkingRepo] = useState(false);
   const [unlinkingRepoId, setUnlinkingRepoId] = useState<string | null>(null);
-  const [retryingEventId, setRetryingEventId] = useState<string | null>(null);
-  const [eventsPage, setEventsPage] = useState(0);
 
   const { data: githubConfig } = useQuery<GitHubIntegrationConfig>({
     queryKey: ['github-integration-config'],
@@ -168,29 +149,6 @@ export const GitHubIntegrationView: React.FC = () => {
   const isWorkspaceAdmin = workspaceMembers.some(
     (m) => m.userId === currentUser?.id && m.role === 'WORKSPACE_ADMIN'
   );
-
-  useEffect(() => {
-    setEventsPage(0);
-  }, [currentWorkspace.id]);
-
-  // Query persisted webhook inbox events (paginated, workspace-scoped, admin-only)
-  const {
-    data: eventsPageData,
-    isFetching: isFetchingEvents,
-    refetch: refetchEvents,
-  } = useQuery<PaginatedResponse<WebhookInboxEvent>>({
-    queryKey: ['github-webhook-events', currentWorkspace.id, eventsPage],
-    enabled: isWorkspaceAdmin && Boolean(currentWorkspace.id),
-    queryFn: async () => {
-      const res = await apiClient.get<PaginatedResponse<WebhookInboxEvent>>(
-        '/integrations/github/webhooks/events',
-        { params: { workspaceId: currentWorkspace.id, page: eventsPage, size: 20 } }
-      );
-      return res.data;
-    },
-  });
-  const inboxEvents = eventsPageData?.content ?? [];
-  const totalEventPages = eventsPageData?.totalPages ?? 0;
 
   useEffect(() => {
     const rawInstallationId = searchParams.get('installation_id');
@@ -359,26 +317,6 @@ export const GitHubIntegrationView: React.FC = () => {
       });
     } finally {
       setIsLinkingRepo(false);
-    }
-  };
-
-  const handleRetryWebhookEvent = async (eventId: string) => {
-    try {
-      setRetryingEventId(eventId);
-      setStatusBanner(null);
-      await apiClient.post(`/integrations/github/webhooks/inbox/${eventId}/retry`);
-      setStatusBanner({
-        type: 'success',
-        message: 'Dead-letter webhook event queued for immediate retry.',
-      });
-      refetchEvents();
-    } catch (err: any) {
-      setStatusBanner({
-        type: 'error',
-        message: err?.message || 'Failed to retry webhook event.',
-      });
-    } finally {
-      setRetryingEventId(null);
     }
   };
 
@@ -646,134 +584,6 @@ export const GitHubIntegrationView: React.FC = () => {
           )}
         </div>
       </div>
-
-      {/* Webhook Inbox Events Table (Admin-only, workspace-scoped) */}
-      {isWorkspaceAdmin && (
-      <div className="shrink-0 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs">
-        <div className="px-5 py-3.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Activity className="w-4 h-4 text-emerald-500" />
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-              Recent Sync Activity
-            </h2>
-            <span className="text-[11px] font-mono text-slate-400">
-              GitHub Event Log
-            </span>
-          </div>
-          <button
-            onClick={() => refetchEvents()}
-            disabled={isFetchingEvents}
-            className="px-2.5 py-1 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1.5 transition-colors disabled:opacity-50"
-          >
-            <RefreshCw className={`w-3 h-3 ${isFetchingEvents ? 'animate-spin' : ''}`} />
-            <span>Refresh</span>
-          </button>
-        </div>
-
-        <div className="overflow-x-auto max-h-96 overflow-y-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-800 border-b border-slate-100 dark:border-slate-800 font-semibold text-slate-400">
-              <tr>
-                <th className="p-3 pl-5">Delivery ID (GitHub GUID)</th>
-                <th className="p-3">Event Type</th>
-                <th className="p-3">Status</th>
-                <th className="p-3">Retries</th>
-                <th className="p-3 pr-5 text-right">Received At</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
-              {inboxEvents.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="p-6 text-center text-slate-400">
-                    No webhook deliveries recorded yet.
-                  </td>
-                </tr>
-              ) : (
-                inboxEvents.map((evt) => (
-                  <tr key={evt.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
-                    <td className="p-3 pl-5 font-mono text-slate-600 dark:text-slate-400">
-                      <div>{evt.deliveryId}</div>
-                      {evt.status === 'FAILED' && evt.errorMessage && (
-                        <div
-                          className="text-[10px] font-sans text-rose-500 dark:text-rose-400 truncate max-w-xs mt-0.5"
-                          title={evt.errorMessage}
-                        >
-                          {evt.errorMessage}
-                        </div>
-                      )}
-                    </td>
-                    <td className="p-3">
-                      <span className="px-2 py-0.5 rounded font-mono font-bold text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                        {evt.eventType}
-                      </span>
-                    </td>
-                    <td className="p-3">
-                      <span
-                        className={`px-2 py-0.5 rounded font-mono font-bold text-[10px] border ${
-                          evt.status === 'PROCESSED'
-                            ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
-                            : evt.status === 'FAILED'
-                            ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
-                            : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
-                        }`}
-                      >
-                        {evt.status}
-                      </span>
-                    </td>
-                    <td className="p-3 font-mono text-slate-400">
-                      {evt.retryCount}
-                    </td>
-                    <td className="p-3 pr-5 font-mono text-slate-400 text-right">
-                      <div className="inline-flex items-center gap-2 justify-end">
-                        <span>{formatDate(evt.receivedAt)}</span>
-                        {evt.status === 'FAILED' && (
-                          <button
-                            type="button"
-                            onClick={() => handleRetryWebhookEvent(evt.id)}
-                            disabled={retryingEventId === evt.id}
-                            className="px-2 py-0.5 rounded bg-brand-600 hover:bg-brand-500 text-white text-[10px] font-sans font-semibold disabled:opacity-50"
-                          >
-                            {retryingEventId === evt.id ? 'Retrying...' : 'Retry'}
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {totalEventPages > 1 && (
-          <div className="px-5 py-2.5 bg-slate-50 dark:bg-slate-800/40 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-            <span className="font-mono text-[11px]">
-              Page {eventsPage + 1} of {totalEventPages}
-            </span>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setEventsPage((p) => Math.max(0, p - 1))}
-                disabled={eventsPage === 0 || isFetchingEvents}
-                className="px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center gap-1 transition-colors disabled:opacity-40"
-              >
-                <ChevronLeft className="w-3.5 h-3.5" />
-                <span>Previous</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setEventsPage((p) => (p + 1 < totalEventPages ? p + 1 : p))}
-                disabled={eventsPage + 1 >= totalEventPages || isFetchingEvents}
-                className="px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center gap-1 transition-colors disabled:opacity-40"
-              >
-                <span>Next</span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-      )}
 
       {/* Register GitHub Installation Modal */}
       <Modal

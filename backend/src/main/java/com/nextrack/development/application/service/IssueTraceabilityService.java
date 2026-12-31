@@ -565,13 +565,6 @@ public class IssueTraceabilityService {
                         .toList()
         );
 
-        if (issueKeysById.isEmpty() && explicitRepoIds.isEmpty()) {
-            return new ProjectDevelopmentOverviewResponse(
-                    List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-                    new DevelopmentSummary(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
-            );
-        }
-
         Set<UUID> projectIssueIds = issueKeysById.keySet();
 
         // Collect issue-linked artifact IDs & their primary issue key for this project
@@ -601,37 +594,47 @@ public class IssueTraceabilityService {
                     .forEach(l -> deploymentIds.add(l.getDeploymentId()));
         }
 
-        List<DevelopmentCommit> allLinkedCommits = commitIssueKey.isEmpty()
-                ? List.of()
-                : commitRepository.findAllById(commitIssueKey.keySet()).stream()
-                        .sorted(Comparator.comparing(DevelopmentCommit::getCommittedAt, Comparator.nullsLast(Comparator.reverseOrder())))
-                        .toList();
-        List<PullRequest> allLinkedPRs = prIssueKey.isEmpty()
-                ? List.of()
-                : pullRequestRepository.findAllById(prIssueKey.keySet()).stream()
-                        .sorted(Comparator.comparing(PullRequest::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
-                        .toList();
-        List<DevelopmentBranch> allLinkedBranches = branchIssueKey.isEmpty()
-                ? List.of()
-                : branchRepository.findAllById(branchIssueKey.keySet());
-        List<Build> allLinkedBuilds = buildIds.isEmpty()
-                ? List.of()
-                : buildRepository.findAllById(buildIds).stream()
-                        .sorted(Comparator.comparing(Build::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
-                        .toList();
-        List<Deployment> allLinkedDeployments = deploymentIds.isEmpty()
-                ? List.of()
-                : deploymentRepository.findAllById(deploymentIds).stream()
-                        .sorted(Comparator.comparing(Deployment::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
-                        .toList();
-
-        // Derive repositories participating in this project's issue-linked telemetry + explicit links
+        // Derive repositories for this project's Code & Telemetry:
+        // explicitly linked repos (or workspace repos if none explicitly linked) + any repo with issue-linked items
         Set<UUID> activeRepoIds = new LinkedHashSet<>(explicitRepoIds);
-        allLinkedCommits.forEach(c -> activeRepoIds.add(c.getRepositoryId()));
-        allLinkedPRs.forEach(pr -> activeRepoIds.add(pr.getRepositoryId()));
-        allLinkedBranches.forEach(b -> activeRepoIds.add(b.getRepositoryId()));
-        allLinkedBuilds.forEach(b -> activeRepoIds.add(b.getRepositoryId()));
-        allLinkedDeployments.forEach(d -> activeRepoIds.add(d.getRepositoryId()));
+        if (activeRepoIds.isEmpty()) {
+            activeRepoIds.addAll(getProjectConnectedRepoIds(projectId));
+        }
+        if (!commitIssueKey.isEmpty()) {
+            commitRepository.findAllById(commitIssueKey.keySet()).forEach(c -> activeRepoIds.add(c.getRepositoryId()));
+        }
+        if (!prIssueKey.isEmpty()) {
+            pullRequestRepository.findAllById(prIssueKey.keySet()).forEach(pr -> activeRepoIds.add(pr.getRepositoryId()));
+        }
+        if (!branchIssueKey.isEmpty()) {
+            branchRepository.findAllById(branchIssueKey.keySet()).forEach(b -> activeRepoIds.add(b.getRepositoryId()));
+        }
+        if (!buildIds.isEmpty()) {
+            buildRepository.findAllById(buildIds).forEach(b -> activeRepoIds.add(b.getRepositoryId()));
+        }
+        if (!deploymentIds.isEmpty()) {
+            deploymentRepository.findAllById(deploymentIds).forEach(d -> activeRepoIds.add(d.getRepositoryId()));
+        }
+
+        List<UUID> activeRepoIdList = new ArrayList<>(activeRepoIds);
+
+        List<DevelopmentCommit> allRepoCommits = activeRepoIdList.isEmpty()
+                ? List.of()
+                : commitRepository.findAllByRepositoryIdInOrderByCommittedAtDesc(activeRepoIdList, PageRequest.of(0, 200));
+        List<PullRequest> allRepoPRs = activeRepoIdList.isEmpty()
+                ? List.of()
+                : pullRequestRepository.findAllByRepositoryIdInOrderByCreatedAtDesc(activeRepoIdList, PageRequest.of(0, 200));
+        List<DevelopmentBranch> allRepoBranches = activeRepoIdList.isEmpty()
+                ? List.of()
+                : branchRepository.findAllByRepositoryIdIn(activeRepoIdList).stream()
+                        .sorted(Comparator.comparing(DevelopmentBranch::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
+                        .toList();
+        List<Build> allRepoBuilds = activeRepoIdList.isEmpty()
+                ? List.of()
+                : buildRepository.findAllByRepositoryIdInOrderByCreatedAtDesc(activeRepoIdList, PageRequest.of(0, 200));
+        List<Deployment> allRepoDeployments = activeRepoIdList.isEmpty()
+                ? List.of()
+                : deploymentRepository.findAllByRepositoryIdInOrderByCreatedAtDesc(activeRepoIdList, PageRequest.of(0, 200));
 
         List<ConnectedRepository> repos = activeRepoIds.isEmpty()
                 ? List.of()
@@ -647,37 +650,40 @@ public class IssueTraceabilityService {
                 ))
                 .toList();
 
-        List<LinkedCommitResponse> recentCommits = allLinkedCommits.stream()
+        List<LinkedCommitResponse> recentCommits = allRepoCommits.stream()
                 .limit(20)
                 .map(c -> new LinkedCommitResponse(
                         c.getId(), c.getId(), c.getCommitSha(), c.getMessage(),
                         c.getAuthorName(), c.getAuthorEmail(), c.getCommitUrl(), c.getCommittedAt(),
                         c.getRepositoryId(), repoNames.getOrDefault(c.getRepositoryId(), "Repository"),
-                        "AUTO_EXTRACTED", c.getCreatedAt(), commitIssueKey.get(c.getId())
+                        commitIssueKey.containsKey(c.getId()) ? "AUTO_EXTRACTED" : "REPOSITORY",
+                        c.getCreatedAt(), commitIssueKey.get(c.getId())
                 ))
                 .toList();
 
-        List<LinkedPullRequestResponse> recentPRs = allLinkedPRs.stream()
+        List<LinkedPullRequestResponse> recentPRs = allRepoPRs.stream()
                 .limit(20)
                 .map(pr -> new LinkedPullRequestResponse(
                         pr.getId(), pr.getId(), pr.getProviderPrId(), pr.getPrNumber(),
                         pr.getTitle(), pr.getDescription(), pr.getSourceBranch(), pr.getTargetBranch(),
                         pr.getPrUrl(), pr.getStatus(), pr.getReviewStatus(), pr.isDraft(), pr.getMergedAt(),
                         pr.getRepositoryId(), repoNames.getOrDefault(pr.getRepositoryId(), "Repository"),
-                        "AUTO_EXTRACTED", pr.getCreatedAt(), prIssueKey.get(pr.getId())
+                        prIssueKey.containsKey(pr.getId()) ? "AUTO_EXTRACTED" : "REPOSITORY",
+                        pr.getCreatedAt(), prIssueKey.get(pr.getId())
                 ))
                 .toList();
 
-        List<LinkedBranchResponse> recentBranches = allLinkedBranches.stream()
+        List<LinkedBranchResponse> recentBranches = allRepoBranches.stream()
                 .limit(20)
                 .map(b -> new LinkedBranchResponse(
                         b.getId(), b.getId(), b.getName(), b.getLastCommitSha(),
                         b.getRepositoryId(), repoNames.getOrDefault(b.getRepositoryId(), "Repository"),
-                        "AUTO_EXTRACTED", b.getCreatedAt(), branchIssueKey.get(b.getId())
+                        branchIssueKey.containsKey(b.getId()) ? "AUTO_EXTRACTED" : "REPOSITORY",
+                        b.getCreatedAt(), branchIssueKey.get(b.getId())
                 ))
                 .toList();
 
-        List<LinkedBuildResponse> recentBuilds = allLinkedBuilds.stream()
+        List<LinkedBuildResponse> recentBuilds = allRepoBuilds.stream()
                 .limit(20)
                 .map(b -> new LinkedBuildResponse(
                         b.getId(), b.getId(), b.getExternalBuildId(), b.getBuildNumber(),
@@ -685,33 +691,35 @@ public class IssueTraceabilityService {
                         b.getStatus(), b.getBuildUrl(), b.getStartedAt(), b.getCompletedAt(),
                         b.getDurationSeconds(), b.getRepositoryId(),
                         repoNames.getOrDefault(b.getRepositoryId(), "Repository"),
-                        "AUTO_EXTRACTED", b.getCreatedAt()
+                        buildIds.contains(b.getId()) ? "AUTO_EXTRACTED" : "REPOSITORY",
+                        b.getCreatedAt()
                 ))
                 .toList();
 
-        List<LinkedDeploymentResponse> recentDeployments = allLinkedDeployments.stream()
+        List<LinkedDeploymentResponse> recentDeployments = allRepoDeployments.stream()
                 .limit(20)
                 .map(d -> new LinkedDeploymentResponse(
                         d.getId(), d.getId(), d.getExternalDeploymentId(), d.getEnvironment(),
                         d.getCommitSha(), d.getStatus(), d.getDeploymentUrl(), d.getDeployedBy(),
                         d.getStartedAt(), d.getCompletedAt(), d.getRepositoryId(),
                         repoNames.getOrDefault(d.getRepositoryId(), "Repository"),
-                        "AUTO_EXTRACTED", d.getCreatedAt()
+                        deploymentIds.contains(d.getId()) ? "AUTO_EXTRACTED" : "REPOSITORY",
+                        d.getCreatedAt()
                 ))
                 .toList();
 
-        long openPRs = allLinkedPRs.stream().filter(pr -> "OPEN".equalsIgnoreCase(pr.getStatus())).count();
-        long mergedPRs = allLinkedPRs.stream().filter(pr -> "MERGED".equalsIgnoreCase(pr.getStatus())).count();
-        long totalBuilds = allLinkedBuilds.size();
-        long successBuilds = allLinkedBuilds.stream().filter(b -> "SUCCESS".equalsIgnoreCase(b.getStatus())).count();
-        long failedBuilds = allLinkedBuilds.stream().filter(b -> "FAILED".equalsIgnoreCase(b.getStatus())).count();
-        long totalDeployments = allLinkedDeployments.size();
+        long openPRs = allRepoPRs.stream().filter(pr -> "OPEN".equalsIgnoreCase(pr.getStatus())).count();
+        long mergedPRs = allRepoPRs.stream().filter(pr -> "MERGED".equalsIgnoreCase(pr.getStatus())).count();
+        long totalBuilds = allRepoBuilds.size();
+        long successBuilds = allRepoBuilds.stream().filter(b -> "SUCCESS".equalsIgnoreCase(b.getStatus())).count();
+        long failedBuilds = allRepoBuilds.stream().filter(b -> "FAILED".equalsIgnoreCase(b.getStatus())).count();
+        long totalDeployments = allRepoDeployments.size();
 
         DevelopmentSummary summary = new DevelopmentSummary(
                 repos.size(),
-                allLinkedBranches.size(),
-                allLinkedCommits.size(),
-                allLinkedPRs.size(),
+                allRepoBranches.size(),
+                allRepoCommits.size(),
+                allRepoPRs.size(),
                 (int) openPRs,
                 (int) mergedPRs,
                 (int) totalBuilds,
