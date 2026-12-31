@@ -326,6 +326,34 @@ public class IssueService {
         return saved;
     }
 
+    @Transactional
+    public void deleteIssue(UUID issueId, UUID requestingUserId) {
+        Issue issue = issueRepository.findById(issueId)
+                .orElseThrow(() -> new IllegalArgumentException("Issue not found: " + issueId));
+
+        projectService.assertUserIsProjectAdmin(issue.getProjectId(), requestingUserId);
+
+        try {
+            String projectKey = projectService.getProjectKey(issue.getProjectId());
+            String beforePayload = objectMapper.writeValueAsString(Map.of(
+                    "formattedKey", projectKey + "-" + issue.getIssueNumber(),
+                    "title", issue.getTitle(),
+                    "status", issue.getStatus().name()
+            ));
+            auditService.recordEvent(
+                    requestingUserId,
+                    "ISSUE",
+                    issue.getId(),
+                    "ISSUE_DELETED",
+                    beforePayload,
+                    null,
+                    null
+            );
+        } catch (JsonProcessingException ignored) {}
+
+        issueRepository.delete(issue);
+    }
+
     @Transactional(readOnly = true)
     public BoardViewResponse getBoardView(UUID projectId, UUID requestingUserId) {
         assertUserCanAccessProject(projectId, requestingUserId);

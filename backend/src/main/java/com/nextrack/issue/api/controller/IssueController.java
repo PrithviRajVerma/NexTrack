@@ -122,6 +122,15 @@ public class IssueController {
         return ResponseEntity.ok(IssueMapper.toResponse(issue, projectKey));
     }
 
+    @DeleteMapping("/issues/{issueId}")
+    public ResponseEntity<Void> deleteIssue(
+            @PathVariable UUID issueId,
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        issueService.deleteIssue(issueId, principal.id());
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/issues/{issueId}/transitions")
     public ResponseEntity<IssueResponse> transitionIssue(
             @PathVariable UUID issueId,

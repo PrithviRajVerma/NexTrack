@@ -51,6 +51,8 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
 
@@ -82,8 +84,8 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
     enabled: isOpen && !!card,
   });
 
-  // Project Members Query for Assignee Picker
-  const { data: projectMembers = [] } = useQuery<Array<{ userId: string; userDisplayName?: string; userEmail?: string }>>({
+  // Project Members Query for Assignee Picker & Project Admin Check
+  const { data: projectMembers = [] } = useQuery<Array<{ userId: string; role?: string; userDisplayName?: string; userEmail?: string }>>({
     queryKey: ['project-members', card?.projectId],
     queryFn: async () => {
       try {
@@ -292,6 +294,33 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
     return <FileGenericIcon className="w-4 h-4 text-blue-500" />;
   };
 
+  useEffect(() => {
+    setConfirmDelete(false);
+    setIsDeleting(false);
+  }, [card?.id, isOpen]);
+
+  const isProjectAdmin = projectMembers.some(
+    (m) => m.userId === currentUser?.id && m.role === 'PROJECT_ADMIN'
+  );
+
+  const handleDeleteIssue = async () => {
+    if (!card) return;
+    try {
+      setIsDeleting(true);
+      await boardApi.deleteIssue(card.id);
+      queryClient.invalidateQueries({ queryKey: ['board'] });
+      queryClient.invalidateQueries({ queryKey: ['backlog'] });
+      queryClient.invalidateQueries({ queryKey: ['project-development-overview'] });
+      onErrorToast('Issue Deleted', `${card.formattedKey} was permanently deleted.`, 'success');
+      setConfirmDelete(false);
+      onClose();
+    } catch (err: any) {
+      onErrorToast('Delete Failed', err?.response?.data?.detail || err?.message || 'Could not delete issue', 'error');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
   const statusOptions: IssueStatus[] = ['BACKLOG', 'TO_DO', 'IN_PROGRESS', 'IN_REVIEW', 'DONE', 'ARCHIVED'];
 
   return (
@@ -299,18 +328,56 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title={
-        <div className="flex items-center gap-2.5">
-          <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-full bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/20">
-            {card.formattedKey}
-          </span>
-          <span className="text-xs font-mono text-slate-400 border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 rounded">
-            v{card.version}
-          </span>
+        <div className="flex items-center justify-between gap-2.5 w-full pr-6">
+          <div className="flex items-center gap-2.5">
+            <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-full bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/20">
+              {card.formattedKey}
+            </span>
+            <span className="text-xs font-mono text-slate-400 border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 rounded">
+              v{card.version}
+            </span>
+          </div>
+          {isProjectAdmin && (
+            <button
+              type="button"
+              onClick={() => setConfirmDelete((prev) => !prev)}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 transition-colors"
+              title="Delete issue (Project Admin only)"
+            >
+              <Trash2 className="w-3 h-3" />
+              <span>Delete</span>
+            </button>
+          )}
         </div>
       }
       maxWidth="2xl"
     >
       <div className="space-y-5 -mt-2">
+        {confirmDelete && (
+          <div className="p-3.5 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="text-rose-800 dark:text-rose-200">
+              Permanently delete <span className="font-mono font-bold">{card.formattedKey}</span>? This removes all comments, attachments, and code links. Key <span className="font-mono font-semibold">{card.formattedKey}</span> will not be reused.
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(false)}
+                disabled={isDeleting}
+                className="px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 font-medium hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteIssue}
+                disabled={isDeleting}
+                className="px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-500 text-white font-semibold disabled:opacity-50"
+              >
+                {isDeleting ? 'Deleting...' : 'Delete Permanently'}
+              </button>
+            </div>
+          </div>
+        )}
         {/* Tab Navigation */}
         <div className="flex items-center gap-6 border-b border-slate-200 dark:border-slate-800 text-xs font-medium pb-2">
           <button

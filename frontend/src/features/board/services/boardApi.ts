@@ -62,6 +62,10 @@ export const boardApi = {
     return res.data;
   },
 
+  deleteIssue: async (issueId: string): Promise<void> => {
+    await apiClient.delete(ENDPOINTS.ISSUES.DETAIL(issueId));
+  },
+
   fetchComments: async (issueId: string): Promise<IssueComment[]> => {
     try {
       const res = await apiClient.get<IssueComment[]>(ENDPOINTS.ISSUES.COMMENTS(issueId));
