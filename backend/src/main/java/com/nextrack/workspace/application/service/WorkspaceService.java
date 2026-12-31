@@ -121,6 +121,14 @@ public class WorkspaceService {
     }
 
     @Transactional(readOnly = true)
+    public List<UUID> listAdminWorkspaceIdsForUser(UUID userId) {
+        return membershipRepository.findByUserId(userId).stream()
+                .filter(m -> m.getRole() == WorkspaceRole.WORKSPACE_ADMIN)
+                .map(WorkspaceMembership::getWorkspaceId)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     public List<Workspace> listWorkspacesForUser(UUID userId) {
         List<UUID> workspaceIds = membershipRepository.findByUserId(userId).stream()
                 .map(WorkspaceMembership::getWorkspaceId)

@@ -39,11 +39,12 @@ public class DevelopmentController {
 
     @GetMapping("/integrations/github/webhooks/events")
     public ResponseEntity<Page<WebhookInboxEventResponse>> listRecentWebhookEvents(
+            @RequestParam(required = false) UUID workspaceId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @AuthenticationPrincipal UserPrincipal principal
     ) {
-        return ResponseEntity.ok(developmentService.listRecentWebhookEvents(principal.id(), page, size));
+        return ResponseEntity.ok(developmentService.listRecentWebhookEvents(principal.id(), workspaceId, page, size));
     }
 
     @PostMapping("/integrations/github/webhooks/inbox/{id}/retry")

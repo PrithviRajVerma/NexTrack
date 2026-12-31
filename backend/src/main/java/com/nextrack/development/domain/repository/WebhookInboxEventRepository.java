@@ -23,7 +23,48 @@ public interface WebhookInboxEventRepository extends JpaRepository<WebhookInboxE
 
     Optional<WebhookInboxEvent> findByProviderAndDeliveryId(String provider, String deliveryId);
 
-    Page<WebhookInboxEvent> findAllByOrderByReceivedAtDesc(Pageable pageable);
+    @Query(
+            value = """
+                SELECT * FROM webhook_inbox_events e
+                WHERE (
+                    (e.payload -> 'installation' ->> 'id') ~ '^[0-9]+$'
+                    AND CAST(e.payload -> 'installation' ->> 'id' AS BIGINT) IN (
+                        SELECT i.installation_id FROM integration_installations i WHERE i.workspace_id IN (:workspaceIds)
+                    )
+                ) OR (
+                    (e.payload -> 'repository' ->> 'id') IS NOT NULL
+                    AND (e.payload -> 'repository' ->> 'id') IN (
+                        SELECT r.external_repo_id
+                        FROM connected_repositories r
+                        JOIN integration_installations i ON r.installation_id = i.id
+                        WHERE i.workspace_id IN (:workspaceIds)
+                    )
+                )
+                ORDER BY e.received_at DESC
+                """,
+            countQuery = """
+                SELECT COUNT(*) FROM webhook_inbox_events e
+                WHERE (
+                    (e.payload -> 'installation' ->> 'id') ~ '^[0-9]+$'
+                    AND CAST(e.payload -> 'installation' ->> 'id' AS BIGINT) IN (
+                        SELECT i.installation_id FROM integration_installations i WHERE i.workspace_id IN (:workspaceIds)
+                    )
+                ) OR (
+                    (e.payload -> 'repository' ->> 'id') IS NOT NULL
+                    AND (e.payload -> 'repository' ->> 'id') IN (
+                        SELECT r.external_repo_id
+                        FROM connected_repositories r
+                        JOIN integration_installations i ON r.installation_id = i.id
+                        WHERE i.workspace_id IN (:workspaceIds)
+                    )
+                )
+                """,
+            nativeQuery = true
+    )
+    Page<WebhookInboxEvent> findByWorkspaceIdsOrderByReceivedAtDesc(
+            @Param("workspaceIds") List<UUID> workspaceIds,
+            Pageable pageable
+    );
 
     @Query(value = """
         SELECT * FROM webhook_inbox_events

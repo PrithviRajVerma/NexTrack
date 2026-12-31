@@ -184,14 +184,28 @@ public class DevelopmentService {
     }
 
     @Transactional(readOnly = true)
-    public Page<WebhookInboxEventResponse> listRecentWebhookEvents(UUID requestingUserId, int page, int size) {
+    public Page<WebhookInboxEventResponse> listRecentWebhookEvents(
+            UUID requestingUserId,
+            UUID workspaceId,
+            int page,
+            int size
+    ) {
         int safePage = Math.max(0, page);
         int safeSize = Math.min(100, Math.max(1, size));
         Pageable pageable = PageRequest.of(safePage, safeSize);
-        if (workspaceService.listWorkspacesForUser(requestingUserId).isEmpty()) {
-            return Page.empty(pageable);
+
+        List<UUID> targetWorkspaceIds;
+        if (workspaceId != null) {
+            workspaceService.assertUserIsWorkspaceAdmin(workspaceId, requestingUserId);
+            targetWorkspaceIds = List.of(workspaceId);
+        } else {
+            targetWorkspaceIds = workspaceService.listAdminWorkspaceIdsForUser(requestingUserId);
+            if (targetWorkspaceIds.isEmpty()) {
+                throw new AccessDeniedException("Operation requires WORKSPACE_ADMIN privileges");
+            }
         }
-        return webhookInboxEventRepository.findAllByOrderByReceivedAtDesc(pageable)
+
+        return webhookInboxEventRepository.findByWorkspaceIdsOrderByReceivedAtDesc(targetWorkspaceIds, pageable)
                 .map(this::toWebhookInboxEventResponse);
     }
 
@@ -309,9 +323,17 @@ public class DevelopmentService {
                 event.getEventType(),
                 event.getStatus().name(),
                 event.getRetryCount(),
-                event.getErrorMessage(),
+                sanitizeErrorMessage(event.getErrorMessage()),
                 event.getReceivedAt(),
                 event.getProcessedAt()
         );
+    }
+
+    private String sanitizeErrorMessage(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String singleLine = raw.replaceAll("\\s+", " ").trim();
+        return singleLine.length() > 240 ? singleLine.substring(0, 237) + "..." : singleLine;
     }
 }

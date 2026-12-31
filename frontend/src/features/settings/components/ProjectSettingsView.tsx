@@ -352,7 +352,7 @@ export const ProjectSettingsView: React.FC = () => {
             )}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Configure project key constraint, RBAC permissions, and team access.
+            Manage project details, member roles, and team access.
           </p>
         </div>
 
